@@ -4,8 +4,9 @@
 > どのAI・どのセッションでも、作業を終えるときに必ず更新すること（`AGENTS.md` 参照）。
 > 詳細は書かない — このファイルは薄い索引に保ち、詳細は各タスクファイルの作業ログに書く。
 
-- **最終更新**: 2026-12-19
-- **TaskARE v116**: [タスクの複数月コピー](../apps/task-calendar/specs/task-calendar-repeat.md)・[下部ナビと水彩ガラス](../apps/task-calendar/specs/task-calendar-design-styles.md)・写真5配色の見出しを実装。[作業ブランチのPR](https://github.com/lovesoccer4798-debug/html-apps/pulls?q=is%3Apr+head%3Acodex%2Ftaskare-glass-navigation)でレビュー。Chrome検証済み。iPhoneで下部ナビとガラスの描画は未確認。
+- **最終更新**: 2026-12-20
+- **TaskARE v117**: [見出しと下部ナビのアイコン](../apps/task-calendar/specs/task-calendar-design-styles.md)、[終了済みルーティン](../apps/task-calendar/specs/task-calendar-v4.md)を実装。Chromeで検証済み。[作業ブランチのPR](https://github.com/lovesoccer4798-debug/html-apps/pulls?q=is%3Apr+head%3Acodex%2Ftaskare-header-routines)でレビュー。iPhone実機の固定表示は未確認。
+- **TaskARE v116**: [タスクの複数月コピー](../apps/task-calendar/specs/task-calendar-repeat.md)・[下部ナビと水彩ガラス](../apps/task-calendar/specs/task-calendar-design-styles.md)・写真5配色の見出しを実装。[PR #99](https://github.com/lovesoccer4798-debug/html-apps/pull/99)マージ済み。Chrome検証済み。iPhoneで下部ナビとガラスの描画は未確認。
 - **TaskARE v115**: [予定の再利用](../apps/task-calendar/specs/task-calendar-repeat.md)、全配色の週線、昼夜固定3種の修正と星の追加を実装。[PR #98](https://github.com/lovesoccer4798-debug/html-apps/pull/98)マージ済み。Chrome検証済み。次はiPhoneの変換中入力と日付指定を実機確認。
 - **TaskARE v114**: 画像5配色・年月フォント・日程調整の座標を修正。Notion手動送信2か所、[場所から振り返る](../apps/task-calendar/specs/task-calendar-places.md)を追加。Chromeで確認済み。[PR #97](https://github.com/lovesoccer4798-debug/html-apps/pull/97)マージ済み。iPhone実機と実Notion送信は未確認。
 - **TaskARE v113**: [着せ替え](../apps/task-calendar/specs/task-calendar-design-styles.md)実装済み。専用画面・6分類・7スイッチ・3スタイル・お気に入り5件。Chromeで162通り、長押し、OS追従、オフラインを検証。[PR #96](https://github.com/lovesoccer4798-debug/html-apps/pull/96)マージ済み。iPhone実機は未確認。
