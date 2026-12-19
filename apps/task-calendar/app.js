@@ -645,6 +645,7 @@ function updateThemeToggle() {
   const t = db.settings.theme || 'auto';
   const mode = effectiveDark() ? 'dark' : 'light';
   btn.dataset.mode = mode;
+  syncToggleAnimals();
   btn.setAttribute('aria-pressed', String(mode === 'dark'));
   btn.setAttribute('aria-label', `テーマ切替（今: ${THEME_LABEL[t]}、押すと${mode === 'dark' ? 'ライト' : 'ダーク'}）`);
 }
@@ -693,6 +694,11 @@ function applyStyle() { // スタイル変更（まる/カクカク/くっきり
 }
 // 配色テーマ（着せ替え）。未指定＝デフォルト（今のデザイン）。トークンの値だけ差し替える
 const PALETTES = [
+  { id: 'polar', name: '極光', sub: 'Polar Veil', glass: true, bg: 'linear-gradient(120deg, #39ddff, #957aff, #ff79cc)', surface: '#ffffffad', accent: '#5140ad', line: '#b1b6da' },
+  { id: 'pearl', name: '桃のしずく', sub: 'Peach Pearl', glass: true, bg: 'linear-gradient(120deg, #ffa47a, #ff83ac, #c6a2ff)', surface: '#ffffffad', accent: '#a32c59', line: '#e4b6c5' },
+  { id: 'tidal', name: '潮騒', sub: 'Tidal Echo', glass: true, bg: 'linear-gradient(120deg, #4ebaff, #15eaca, #c4ffe0)', surface: '#ffffffad', accent: '#006666', line: '#99c8c9' },
+  { id: 'amber', name: '琥珀の宵', sub: 'Amber Hour', glass: true, bg: 'linear-gradient(120deg, #ffbd46, #ff8353, #c17a96)', surface: '#ffffffad', accent: '#943f16', line: '#dabb94' },
+  { id: 'silver', name: '白銀', sub: 'Silver Fold', glass: true, bg: 'linear-gradient(120deg, #7593ba, #f1ffff, #94a0c9)', surface: '#ffffffad', accent: '#324f75', line: '#aab9c7' },
   { id: 'aquarium', name: 'アクアリウム', sub: 'Underwater Light', bg: '#dff4f1', surface: '#ffffff', accent: '#126c74', line: '#a6ccc7' },
   { id: 'woodland', name: '木漏れ日の森', sub: 'Forest Sanctuary', bg: '#edf2e9', surface: '#ffffff', accent: '#35633d', line: '#b3c7ae' },
   { id: 'cosmos', name: '銀河のアトラス', sub: 'Stellar Atlas', bg: '#f2eff4', surface: '#ffffff', accent: '#824255', line: '#cbbcc9' },
@@ -716,8 +722,34 @@ const PALETTES = [
   { id: 'harbor', name: 'ハーバー', sub: 'Harbor', bg: '#eaf2ef', surface: '#fcfefd', accent: '#176b56', line: '#bed4cc' },
   { id: 'atelier', name: 'アトリエ', sub: 'Atelier', bg: '#f1f1f1', surface: '#ffffff', accent: '#f2cf45', line: '#292929' },
 ];
+const toggleAnimals = { bird: '小鳥', squirrel: 'リス', sheep: 'ひつじ', poodle: 'トイプードル' };
+function syncToggleAnimals() {
+  const toggle = $('#theme-toggle');
+  const selected = Object.hasOwn(toggleAnimals, db.settings.toggleAnimal) ? db.settings.toggleAnimal : 'bird';
+  toggle.dataset.animal = selected;
+  for (const preview of document.querySelectorAll('#toggle-animals .eclipse-toggle')) {
+    preview.dataset.mode = toggle.dataset.mode;
+    preview.parentElement.setAttribute('aria-pressed', String(preview.dataset.animal === selected));
+  }
+}
+for (const [id, name] of Object.entries(toggleAnimals)) {
+  const choice = el('button', 'animal-choice');
+  choice.type = 'button';
+  const preview = el('span', 'eclipse-toggle');
+  preview.dataset.animal = id;
+  preview.setAttribute('aria-hidden', 'true');
+  for (const child of $('#theme-toggle').children) preview.append(child.cloneNode(true));
+  choice.append(preview, el('span', 'animal-name', name));
+  choice.addEventListener('click', () => {
+    db.settings.toggleAnimal = id;
+    syncToggleAnimals();
+    save();
+  });
+  $('#toggle-animals').append(choice);
+}
 function applyPalette() {
   const p = db.settings.palette;
+  document.documentElement.toggleAttribute('data-glass', PALETTES.some(item => item.id === p && item.glass));
   if (!p || p === 'default') delete document.documentElement.dataset.palette;
   else document.documentElement.dataset.palette = p;
   applyAccent(); // 既定アクセント時はテーマ側の色を活かす（上書きを外す）
@@ -2364,7 +2396,7 @@ const HELP_FAQ = [
     { q: '整理で外すと、ルーティンごと消える？', a: '消えません。外れるのは<strong>その日の分だけ</strong>です。ルーティンの設定も、ほかの日も変わりません。', more: '単発の予定・タスクは削除されますが、「元に戻す」ですぐ戻せます（まとめて戻ります）。' },
   ]],
   ['見た目・こまったとき', [
-    { q: '色やデザインを変えたい', a: '設定 →「見た目・表示」から、テーマ（自動/ライト/ダーク）、配色テーマ（7種の着せ替え）、アクセントカラー、フォント、文字サイズを変えられます。', more: '配色テーマの「デフォルト」はいつでも元のデザインに戻せます。' },
+    { q: '色やデザインを変えたい', a: '設定 →「見た目・表示」から、テーマ（自動/ライト/ダーク）、配色テーマ、昼夜切替の動物、アクセントカラー、フォント、文字サイズを変えられます。', more: '配色テーマの「デフォルト」はいつでも元のデザインに戻せます。' },
     { q: '設定が多くて目的の項目が見つからない', a: '設定はカテゴリ別に折りたたまれています。見出しをタップで開閉。目的のカテゴリだけ開いて使ってください。', more: '' },
     { q: '同期やNotionがうまくいかない', a: 'まず通信環境を確認し、設定から一度ログインし直す・再連携すると直ることが多いです。', more: 'Notion/Googleの常時連携はWorkerの設定（貼り替え・環境変数）が最新か確認してください。予約リンクが相手側で開かないときは、Firebaseのセキュリティルールが公開済みかを確認します。' },
   ]],
