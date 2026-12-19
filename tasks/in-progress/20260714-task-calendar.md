@@ -577,3 +577,5 @@ v115実装完了。[PR #98](https://github.com/lovesoccer4798-debug/html-apps/pu
 
 ## 2026-12-19 v116
 既存の複数月コピーをタスクへ拡張。写真の見出し、下部ナビ、アクセントに連動するすりガラス配色を調整。
+
+v116 実装完了。ブランチ codex/taskare-glass-navigation。Chromeで v116・v115・v114・v113・offline が通過。28配色×昼夜×3形状、写真5配色の3つの月表示、タスク複製・取り消し、スワイプ時にのみ削除ボタンが見えることを確認。iPhone実機の描画は未確認。
