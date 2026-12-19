@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v110';
+const APP_VERSION = 'v113';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -689,8 +689,7 @@ function applyFont() {
 }
 function applyStyle() { // スタイル変更（まる/カクカク/くっきり）
   const s = db.settings.styleVariant;
-  if (!s || s === 'round') delete document.documentElement.dataset.style;
-  else document.documentElement.dataset.style = s;
+  document.documentElement.dataset.style = ['square', 'crisp'].includes(s) ? s : 'round';
 }
 // 配色テーマ（着せ替え）。未指定＝デフォルト（今のデザイン）。トークンの値だけ差し替える
 const PALETTES = [
@@ -722,10 +721,14 @@ const PALETTES = [
   { id: 'harbor', name: 'ハーバー', sub: 'Harbor', bg: '#eaf2ef', surface: '#fcfefd', accent: '#176b56', line: '#bed4cc' },
   { id: 'atelier', name: 'アトリエ', sub: 'Atelier', bg: '#f1f1f1', surface: '#ffffff', accent: '#f2cf45', line: '#292929' },
 ];
-const toggleAnimals = { bird: '小鳥', squirrel: 'リス', sheep: 'ひつじ', poodle: 'トイプードル' };
+const toggleAnimals = { bird: '小鳥', squirrel: 'リス', sheep: 'ひつじ', poodle: 'トイプードル', sky: '太陽と月', mono: '白黒すりガラス', match: 'テーマ連動' };
+function selectedSwitch(settings) {
+  if (Object.hasOwn(toggleAnimals, settings.toggleAnimal)) return settings.toggleAnimal;
+  return PALETTES.some(p => p.id === settings.palette && p.glass) ? 'bird' : 'mono';
+}
 function syncToggleAnimals() {
   const toggle = $('#theme-toggle');
-  const selected = Object.hasOwn(toggleAnimals, db.settings.toggleAnimal) ? db.settings.toggleAnimal : 'bird';
+  const selected = selectedSwitch(db.settings);
   toggle.dataset.animal = selected;
   for (const preview of document.querySelectorAll('#toggle-animals .eclipse-toggle')) {
     preview.dataset.mode = toggle.dataset.mode;
@@ -749,7 +752,10 @@ for (const [id, name] of Object.entries(toggleAnimals)) {
 }
 function applyPalette() {
   const p = db.settings.palette;
-  document.documentElement.toggleAttribute('data-glass', PALETTES.some(item => item.id === p && item.glass));
+  const palette = PALETTES.find(item => item.id === (p || ''));
+  document.documentElement.toggleAttribute('data-glass', !!palette?.glass);
+  document.documentElement.style.setProperty('--design-tint', palette?.accent || ACCENTS.green.light);
+  syncToggleAnimals();
   if (!p || p === 'default') delete document.documentElement.dataset.palette;
   else document.documentElement.dataset.palette = p;
   applyAccent(); // 既定アクセント時はテーマ側の色を活かす（上書きを外す）
@@ -1336,6 +1342,7 @@ $('#goal-line').addEventListener('click', () => {
 
 $('#theme-toggle').addEventListener('click', () => {
   const btn = $('#theme-toggle');
+  if (btn.dataset.held) { delete btn.dataset.held; return; }
   const next = effectiveDark() ? 'light' : 'dark';
   btn.dataset.direction = next;
   btn.classList.remove('is-eclipsing');
@@ -2396,7 +2403,7 @@ const HELP_FAQ = [
     { q: '整理で外すと、ルーティンごと消える？', a: '消えません。外れるのは<strong>その日の分だけ</strong>です。ルーティンの設定も、ほかの日も変わりません。', more: '単発の予定・タスクは削除されますが、「元に戻す」ですぐ戻せます（まとめて戻ります）。' },
   ]],
   ['見た目・こまったとき', [
-    { q: '色やデザインを変えたい', a: '設定 →「見た目・表示」から、テーマ（自動/ライト/ダーク）、配色テーマ、昼夜切替の動物、アクセントカラー、フォント、文字サイズを変えられます。', more: '配色テーマの「デフォルト」はいつでも元のデザインに戻せます。' },
+    { q: '色やデザインを変えたい', a: '設定 → 見た目・表示 → デザイン・着せ替えで配色や昼夜切替、スタイル、フォントを選べます。お気に入りは右上のスイッチ長押しでも呼び出せます。', more: '配色テーマの「デフォルト」はいつでも元のデザインに戻せます。' },
     { q: '設定が多くて目的の項目が見つからない', a: '設定はカテゴリ別に折りたたまれています。見出しをタップで開閉。目的のカテゴリだけ開いて使ってください。', more: '' },
     { q: '同期やNotionがうまくいかない', a: 'まず通信環境を確認し、設定から一度ログインし直す・再連携すると直ることが多いです。', more: 'Notion/Googleの常時連携はWorkerの設定（貼り替え・環境変数）が最新か確認してください。予約リンクが相手側で開かないときは、Firebaseのセキュリティルールが公開済みかを確認します。' },
   ]],
@@ -4420,7 +4427,7 @@ function renderPeopleCard() {
    全項目はそのまま（IDやハンドラは維持）。既定は全部たたんだ状態＝短い一覧＋秘匿情報は一段奥に。 */
 let settingsAccordionDone = false;
 const SETTINGS_CATS = [
-  ['見た目・表示', ['テーマ', 'デザイン', 'アクセントカラー', 'スタイル変更', 'フォント', '文字サイズ', '画面', '表示する項目', '月の予定のフチ・色分け（自分の画面だけ）']],
+  ['見た目・表示', ['デザイン・着せ替え', '文字サイズ', '画面', '表示する項目', '月の予定のフチ・色分け（自分の画面だけ）']],
   ['カレンダー', ['マイカレンダー', 'よく会う人', '天気', 'スケジュール調整の定型文']],
   ['記録・通知', ['睡眠の記録', '日々の記録', 'タイマー終了の通知', '大切な日の通知']],
   ['連携・同期', ['アカウントと同期', '共有カレンダー', '思い出シェアカレンダー', 'Googleカレンダー連携', 'Notion連携']],
@@ -4447,6 +4454,10 @@ function setupSettingsAccordion() {
     const nodes = sections[label];
     if (!nodes) return;
     placed.add(label);
+    if (label === 'デザイン・着せ替え') {
+      body.append(...nodes);
+      return;
+    }
     const acc = el('div', 'acc');
     const head = el('button', 'acc-head');
     head.type = 'button';
@@ -4547,8 +4558,11 @@ function renderSettings() {
     const sw = el('button', `accent-swatch${db.settings.accent === id ? ' is-active' : ''}`);
     sw.type = 'button';
     sw.style.background = effectiveDark() ? a.dark : a.light;
-    sw.setAttribute('aria-label', a.name);
-    sw.title = a.name;
+    const name = id === 'green' ? '配色に合わせる' : a.name;
+    if (id === 'green') sw.style.background = 'conic-gradient(#6ec5ae,#89abea,#e19fc4,#edc77b,#6ec5ae)';
+    sw.setAttribute('aria-label', name);
+    sw.setAttribute('aria-pressed', String(db.settings.accent === id));
+    sw.title = name;
     if (db.settings.accent === id) sw.innerHTML = ICONS.check;
     sw.addEventListener('click', () => {
       db.settings.accent = id;
@@ -4557,6 +4571,7 @@ function renderSettings() {
     grid.append(sw);
   }
   renderPaletteGrid();
+  if ($('#wardrobe').open) $('#wardrobe').dispatchEvent(new Event('designrefresh'));
   const repeats = db.tasks.filter((t) => t.repeat).length;
   let doneCount = 0;
   for (const t of db.tasks) doneCount += t.repeat ? Object.keys(t.doneDates || {}).length : (t.done ? 1 : 0);
@@ -5942,7 +5957,7 @@ $('#timer-toggle').addEventListener('click', () => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape') return;
+  if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
   if (!$('#focus').hidden) { closeFocus(); renderAll(); return; }
   if (!$('#detail-scrim').hidden) { $('#detail-scrim').hidden = true; return; }
   if (!$('#anniv-scrim').hidden) { $('#anniv-scrim').hidden = true; return; }

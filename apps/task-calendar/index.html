@@ -20,9 +20,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css?v=108">
 <link rel="stylesheet" href="style.css?v=108">
-<link rel="stylesheet" href="expressive-themes.css?v=112">
+<link rel="stylesheet" href="expressive-themes.css?v=113">
 <link rel="stylesheet" href="booking.css?v=108">
 <link rel="stylesheet" href="buddy.css?v=110">
+<link rel="stylesheet" href="wardrobe.css?v=113">
 <style>
   /* 起動スプラッシュ（横型ロゴが一瞬出てフェードアウト→アプリへ）。app.js を待たず即表示できるよう head に直書き */
   #tc-splash{position:fixed;inset:0;z-index:9999;background:#faf6ef;display:flex;align-items:center;justify-content:center;gap:20px;padding:24px;animation:tc-splash-out 1.25s ease forwards}
@@ -122,54 +123,10 @@
       <div class="date-row"><h1 class="date-title">設定</h1></div>
     </header>
     <div class="body">
-      <p class="section-label">テーマ</p>
-      <div class="card">
-        <div class="theme-seg" id="theme-seg">
-          <button data-theme-opt="auto"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg> 自動</button>
-          <button data-theme-opt="light"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg> ライト</button>
-          <button data-theme-opt="dark"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg> ダーク</button>
-        </div>
-        <p class="hint">「自動」は端末（OS）の設定に合わせます。</p>
-      </div>
-
-      <p class="section-label">デザイン</p>
-      <div class="card">
-        <fieldset class="animal-picker" data-glass>
-          <legend>昼夜切替の動物</legend>
-          <div id="toggle-animals"></div>
-          <p class="hint">下のすりガラス5種（極光〜白銀）を選ぶと、右上に登場します。</p>
-        </fieldset>
-        <div class="palette-grid" id="palette-grid"></div>
-        <p class="hint">アプリ全体の配色を着せ替えできます。「デフォルト」は今のデザインのまま。どれもライト／ダーク両対応で、上の「テーマ」（自動／ライト／ダーク）と組み合わせられます。機能や配置は変わりません。</p>
-      </div>
-
-      <p class="section-label">アクセントカラー</p>
-      <div class="card">
-        <div class="accent-grid" id="accent-grid"></div>
-        <p class="hint">カレンダーの選択枠・チェック・ボタンの色に反映されます。</p>
-      </div>
-
-      <p class="section-label">スタイル変更</p>
-      <div class="card">
-        <div class="theme-seg" id="style-seg">
-          <button data-style-opt="round">まる</button>
-          <button data-style-opt="square">カクカク</button>
-          <button data-style-opt="crisp">くっきり</button>
-        </div>
-        <p class="hint">見た目の「角の丸み・影・枠線」だけを変えます（レイアウト・色・機能はそのまま）。「まる」が今までの見た目です。</p>
-      </div>
-
-      <p class="section-label">フォント</p>
-      <div class="card">
-        <div class="theme-seg" id="font-seg">
-          <button data-font-opt="gothic">ゴシック</button>
-          <button data-font-opt="rounded">丸ゴシック</button>
-          <button data-font-opt="mincho">明朝</button>
-          <button data-font-opt="mono">等幅</button>
-        </div>
-        <p class="font-preview">あしたも、じぶんのペースで。 ABC 0123</p>
-        <p class="hint" id="font-hint">端末に入っている書体を使います。「＊」が付く書体はこの端末に日本語書体がなく、数字・英字だけ変わります。</p>
-      </div>
+      <p class="section-label">デザイン・着せ替え</p>
+      <button type="button" id="design-open" class="acc-head" aria-haspopup="dialog">
+        <span class="acc-title">デザイン・着せ替え</span><span aria-hidden="true">›</span>
+      </button>
 
       <p class="section-label">マイカレンダー</p>
       <div class="card">
@@ -907,12 +864,70 @@
   <button id="toast-undo">元に戻す</button>
 </div>
 
+<dialog id="wardrobe" aria-labelledby="design-heading">
+  <header><button id="design-back" aria-label="戻る">‹</button><h2 id="design-heading">デザイン・着せ替え</h2><button id="design-done">完了</button></header>
+  <div class="design-scroll">
+    <div id="design-sample" aria-label="プレビュー">
+      <div class="sample-line"><strong>4月の予定</strong><span id="sample-toggle"></span></div>
+      <div class="sample-days"><span>月<b>7</b></span><span>火<b>8</b></span><span>水<b>9</b></span><span>木<b>10</b></span><span>金<b>11</b></span><span>土<b>12</b></span><span>日<b>13</b></span></div>
+      <div class="sample-event"><b>10:00</b>  カフェで打ち合わせ</div>
+    </div>
+    <section id="design-home">
+      <div class="sample-line"><h3>お気に入り</h3><button id="design-edit">編集</button></div>
+      <div id="design-favorites"></div>
+      <div id="design-menu"></div>
+      <button class="design-primary" id="design-save">＋ 今の組み合わせを保存</button>
+      <p class="hint">変更はすぐに反映されます。カレンダー右上のスイッチを長押しすると、お気に入りを呼び出せます。</p>
+    </section>
+    <section data-panel="toggleAnimal" hidden><div id="toggle-animals"></div><p class="hint">どの配色でも使えます。テーマ連動は選んだ配色になじむ色に変わります。</p></section>
+    <section data-panel="theme" hidden><div class="theme-seg" id="theme-seg">
+          <button data-theme-opt="auto"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg> 自動</button>
+          <button data-theme-opt="light"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg> ライト</button>
+          <button data-theme-opt="dark"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg> ダーク</button>
+        </div>
+        <p class="hint">「自動」は端末（OS）の設定に合わせます。</p></section>
+    <section data-panel="palette" hidden><div id="design-categories" aria-label="カテゴリー"></div><div class="palette-grid" id="palette-grid"></div></section>
+    <section data-panel="accent" hidden><div class="accent-grid" id="accent-grid"></div>
+        <p class="hint">カレンダーの選択枠・チェック・ボタンの色に反映されます。</p></section>
+    <section data-panel="styleVariant" hidden><div class="theme-seg" id="style-seg">
+          <button data-style-opt="round">まる</button>
+          <button data-style-opt="square">カクカク</button>
+          <button data-style-opt="crisp">くっきり</button>
+        </div>
+        <p class="hint">まるは大きな角丸、カクカクは直角に近い形。くっきりでは角に枠線が付きます。</p></section>
+    <section data-panel="font" hidden><div class="theme-seg" id="font-seg">
+          <button data-font-opt="gothic">ゴシック</button>
+          <button data-font-opt="rounded">丸ゴシック</button>
+          <button data-font-opt="mincho">明朝</button>
+          <button data-font-opt="mono">等幅</button>
+        </div>
+        <p class="font-preview">あしたも、じぶんのペースで。 ABC 0123</p>
+        <p class="hint" id="font-hint">端末に入っている書体を使います。「＊」が付く書体はこの端末に日本語書体がなく、数字・英字だけ変わります。</p></section>
+  </div>
+</dialog>
+<dialog id="design-editor" class="design-modal" aria-labelledby="edit-heading">
+  <form id="design-form">
+    <h2 id="edit-heading">お気に入りを保存</h2>
+    <div class="design-fields"><label>絵文字<input id="design-emoji" maxlength="24" required></label><label>名前<input id="design-name" maxlength="18" required></label></div>
+    <p class="hint" id="design-summary"></p>
+    <label id="design-replace"><input type="checkbox"> 今の組み合わせで上書き</label>
+    <button type="submit" class="design-primary">保存</button>
+    <div class="sample-line"><button type="button" id="design-delete">削除</button><button type="button" id="design-cancel">キャンセル</button></div>
+  </form>
+</dialog>
+<dialog id="design-quick" class="design-modal" aria-labelledby="quick-heading">
+  <div class="sample-line"><h2 id="quick-heading">お気に入り</h2><button id="quick-close" aria-label="閉じる">×</button></div>
+  <div id="quick-list"></div>
+  <button class="design-primary" id="quick-settings">デザイン・着せ替えへ</button>
+</dialog>
+
 <script src="firebase-config.js?v=110"></script>
 <script src="reminder-core.js?v=108"></script>
 <script src="reminder-client.js?v=108"></script>
 <script src="record-tools.js?v=108"></script>
 <script src="booking-client.js?v=109"></script>
 <script src="buddy.js?v=110"></script>
-<script src="app.js?v=112"></script>
+<script src="app.js?v=113"></script>
+<script src="wardrobe.js?v=113"></script>
 </body>
 </html>
