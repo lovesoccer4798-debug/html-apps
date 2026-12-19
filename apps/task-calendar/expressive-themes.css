@@ -57,7 +57,6 @@
 :root:is([data-palette="collage"], [data-palette="letterpress"], [data-palette="gallery"], [data-palette="aquarium"], [data-palette="woodland"], [data-palette="cosmos"]) .cta { color: var(--tc-accent-ink); }
 :root:is([data-palette="collage"], [data-palette="letterpress"], [data-palette="gallery"], [data-palette="aquarium"], [data-palette="woodland"], [data-palette="cosmos"]) .cta.ghost { color: var(--tc-ink); background: var(--tc-surface); }
 :root[data-palette="collage"] .appbar { border-top: 7px solid var(--tc-accent); }
-:root[data-palette="collage"] .date-title { font-family: 'Hiragino Mincho ProN', 'Yu Mincho', serif; }
 :root[data-palette="collage"] .mo-cell { border: 1px solid var(--tc-line); box-shadow: 2px 2px 0 var(--tc-line); }
 :root[data-palette="collage"] .mo-cell.is-other { background: color-mix(in srgb, var(--tc-surface) 88%, transparent); }
 :root[data-palette="collage"] .mo-cell.is-today { border: 2px dashed var(--tc-accent); background: var(--tc-accent-soft); }
@@ -65,7 +64,7 @@
 :root[data-palette="collage"] .daylog-card { border: 1px dashed var(--tc-line); border-left: 5px solid var(--tc-accent); }
 :root[data-palette="collage"] .bottomnav { border-top: 3px double var(--tc-ink2); }
 :root[data-palette="letterpress"] .appbar { border-top: 8px solid var(--tc-accent); border-bottom: 4px double var(--tc-ink); }
-:root[data-palette="letterpress"] .date-title { font-family: 'Hiragino Mincho ProN', 'Yu Mincho', serif; font-weight: 900; }
+:root[data-palette="letterpress"] .date-title { font-weight: 900; }
 :root[data-palette="letterpress"] .seg { border: 1px solid var(--tc-ink); border-radius: 0; background: var(--tc-surface); }
 :root[data-palette="letterpress"] .seg button { border-radius: 0; }
 :root[data-palette="letterpress"] .mo-head { padding: 8px 0; border-bottom: 4px double var(--tc-ink); color: var(--tc-ink); }
@@ -125,11 +124,9 @@
 :root[data-palette="aquarium"] .appbar { border-bottom: 3px solid var(--tc-accent); }
 :root[data-palette="aquarium"] .mo-cell { border-radius: 7px 7px 2px 2px; }
 :root[data-palette="woodland"] .appbar { border-bottom: 4px double var(--tc-accent); }
-:root[data-palette="woodland"] .date-title { font-family: 'Hiragino Mincho ProN', 'Yu Mincho', serif; }
 :root[data-palette="woodland"] .mo-head { border-bottom: 1px dashed var(--tc-accent); }
 :root[data-palette="cosmos"] .appbar { border-bottom: 1px solid var(--tc-accent); }
 :root[data-palette="cosmos"] .mo-cell { border-style: dotted; }
-:root[data-palette="cosmos"] .date-title { font-family: Georgia, 'Yu Mincho', serif; }
 @media (max-width: 767px) {
   :root:is([data-palette="collage"], [data-palette="letterpress"], [data-palette="gallery"], [data-palette="aquarium"], [data-palette="woodland"], [data-palette="cosmos"], [data-glass]) .screen { padding-left: 0; padding-right: 0; }
   :root:is([data-palette="collage"], [data-palette="letterpress"], [data-palette="gallery"], [data-palette="aquarium"], [data-palette="woodland"], [data-palette="cosmos"], [data-glass]) .screen > .appbar {
@@ -192,7 +189,7 @@
 :root:is([data-palette="collage"], [data-palette="gallery"], [data-palette="aquarium"], [data-palette="woodland"], [data-palette="cosmos"]) #scr-cal .appbar {
   background: color-mix(in srgb, var(--tc-surface) 94%, transparent);
 }
-:root:is([data-palette="collage"], [data-palette="gallery"], [data-palette="aquarium"], [data-palette="woodland"], [data-palette="cosmos"]) :is(.tl-time > span, .tl-gap, .section-label, .settings-cat, .preview-head, .empty) {
+:root:is([data-palette="collage"], [data-palette="gallery"], [data-palette="aquarium"], [data-palette="woodland"], [data-palette="cosmos"]) :is(.section-label, .settings-cat, .preview-head, .empty) {
   background: var(--tc-surface); color: var(--tc-ink); box-decoration-break: clone; -webkit-box-decoration-break: clone;
 }
 :root:is([data-palette="collage"], [data-palette="gallery"], [data-palette="aquarium"], [data-palette="woodland"], [data-palette="cosmos"]) :is(.empty, .preview-head, .settings-cat) { padding: 10px; }
@@ -412,4 +409,30 @@ body .eclipse-toggle:is([data-animal="squirrel"],[data-animal="sheep"],[data-ani
 }
 @media (min-width: 920px) {
   #toggle-animals { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* Keep the photo continuous behind the timeline and the transparent month view. */
+:root[data-photo] #scr-cal {
+  --photo-halo: 0 1px 1px var(--tc-surface), 0 -1px 1px var(--tc-surface), 1px 0 1px var(--tc-surface), -1px 0 1px var(--tc-surface);
+}
+:root[data-photo] #scr-cal :is(.tl-time > span, .tl-gap, .mo-head.timetree, .timetree .dnum, .timetree .mo-chip-more) {
+  text-shadow: var(--photo-halo);
+  font-weight: 700;
+}
+:root[data-photo] #scr-cal :is(.tl-time > span, .tl-gap, .mo-head.timetree) {
+  background: transparent; color: var(--tc-ink);
+}
+:root[data-photo] #scr-cal .mo-grid.timetree {
+  background: transparent; gap: 0; padding: 0; border: 0;
+}
+:root[data-photo] #scr-cal .mo-grid.timetree .mo-cell {
+  background: transparent; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--tc-ink) 24%, transparent);
+  border-radius: 0; box-shadow: none;
+}
+:root[data-photo] #scr-cal .mo-grid.timetree .mo-cell:not(:focus-visible) { outline: none; }
+:root[data-photo] #scr-cal .mo-grid.timetree .mo-cell.is-selected .dnum {
+  border-radius: 999px; outline: 2px solid var(--tc-accent); outline-offset: 1px;
+}
+:root[data-photo] #scr-cal .mo-grid.timetree .mo-cell.is-today .dnum {
+  background: var(--tc-accent); color: var(--tc-accent-ink); text-shadow: none;
 }

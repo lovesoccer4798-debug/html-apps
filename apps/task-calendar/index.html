@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css?v=108">
-<link rel="stylesheet" href="style.css?v=108">
-<link rel="stylesheet" href="expressive-themes.css?v=113">
+<link rel="stylesheet" href="style.css?v=114">
+<link rel="stylesheet" href="expressive-themes.css?v=114">
 <link rel="stylesheet" href="booking.css?v=108">
 <link rel="stylesheet" href="buddy.css?v=110">
 <link rel="stylesheet" href="wardrobe.css?v=113">
@@ -522,17 +522,17 @@
         </div>
         <p class="hint">オンにするとGoogleカレンダーに登録します（編集・削除もGoogle側に反映）。メールを入れると、あなたのGoogleアカウントから招待メール＋Meetリンクが相手に届きます（予定のみ）。差出人名は設定の「招待メールの差出人名」を本文に反映します。</p>
       </div>
+      <div class="f-row">
+        <div class="f-col">
+          <label class="f-label" for="f-place">場所（任意）</label>
+          <input type="text" id="f-place" maxlength="60" placeholder="例：池袋 / いつものカフェ">
+        </div>
+      </div>
       <div id="event-only-fields" hidden>
         <div class="f-row">
           <div class="f-col">
             <label class="f-label" for="f-date-end">終了日（任意・旅行など数日にまたぐとき）</label>
             <input type="date" id="f-date-end" class="mono">
-          </div>
-        </div>
-        <div class="f-row">
-          <div class="f-col">
-            <label class="f-label" for="f-place">場所（任意）</label>
-            <input type="text" id="f-place" maxlength="60" placeholder="例：渋谷・自宅">
           </div>
         </div>
         <label class="f-label">誰と（任意 — タップで選択。設定の「よく会う人」から追加できます）</label>
@@ -927,7 +927,7 @@
 <script src="record-tools.js?v=108"></script>
 <script src="booking-client.js?v=109"></script>
 <script src="buddy.js?v=110"></script>
-<script src="app.js?v=113"></script>
+<script src="app.js?v=114"></script>
 <script src="wardrobe.js?v=113"></script>
 </body>
 </html>
