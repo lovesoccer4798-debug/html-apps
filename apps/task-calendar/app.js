@@ -3056,7 +3056,7 @@ function renderMonth(body) {
           chip.style.borderTopRightRadius = roundR ? '' : '0';
           chip.style.borderBottomRightRadius = roundR ? '' : '0';
         }
-        if (isTT && it.kind === 'event') {
+        if (isTT && (it.kind === 'event' || it.kind === 'task')) {
           chip.addEventListener('click', e => { e.stopPropagation(); openDetail(it); });
         }
         cell.append(chip);
@@ -5131,8 +5131,8 @@ function openDetail(it) {
   detailItem = it;
   $('#detail-title').textContent = it.title;
   const isGcal = it.kind === 'gcal';
-  $('#detail-copy').hidden = it.kind !== 'event';
-  $('#detail-copy').onclick = () => openEventCopy(it);
+  $('#detail-copy').hidden = !['event', 'task'].includes(it.kind);
+  $('#detail-copy').onclick = () => openItemCopy(it);
   $('#detail-edit').hidden = isGcal; // Googleの予定は編集不可
   const body = $('#detail-body');
   body.textContent = '';

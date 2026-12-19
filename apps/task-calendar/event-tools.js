@@ -69,7 +69,9 @@ document.getElementById('f-title').addEventListener('compositionupdate', e => {
   e.target.suggestComposition?.(e.data || e.target.value);
 });
 
-function openEventCopy({ref, key, title, span}) {
+function openItemCopy({kind, ref, key, title, span}) {
+  const task = kind === 'task';
+  const collection = task ? 'tasks' : 'events';
   const dialog = $('#copy-dialog');
   const from = $('#copy-from'), to = $('#copy-to'), apply = $('#copy-apply');
   const manual = new Set(), weekdays = new Set(), excluded = new Set();
@@ -84,11 +86,11 @@ function openEventCopy({ref, key, title, span}) {
   to.value = toKey(addDays(new Date(), 27));
   $('#copy-weekly').open = false;
   $('#copy-source').textContent = [title, time].filter(Boolean).join(' · ');
-  $('#copy-target').textContent = 'コピー先　' + target + '　／　招待・メモ・日記なし';
+  $('#copy-target').textContent = 'コピー先　' + target + (task ? '　／　未完了で追加' : '　／　招待・メモ・日記なし');
   $('#copy-close').onclick = () => dialog.close();
 
   function duplicate(date) {
-    return date === key || date === ref.date || db.events.some(e =>
+    return date === key || date === ref.date || db[collection].some(e =>
       (e.calendarId || 'c-default') === calendarId && occursOn(e, date) &&
       titleForKey(e, date) === title && timeOn(e, date) === time);
   }
@@ -141,7 +143,7 @@ function openEventCopy({ref, key, title, span}) {
       return b;
     }));
     const error = !dates ? '今日以降の期間を指定してください' : dates.length > 366 ? '一度に選べるのは366件までです' : '';
-    $('#copy-status').textContent = error || (dates.length ? dates[0] + (dates.length > 1 ? ' 〜 ' + dates.at(-1) : '') : '元の日と同名・同時刻の予定がある日は除きます');
+    $('#copy-status').textContent = error || (dates.length ? dates[0] + (dates.length > 1 ? ' 〜 ' + dates.at(-1) : '') : '元の日と同名・同時刻の登録日は除きます');
     apply.disabled = !!error || !dates?.length;
     apply.textContent = !apply.disabled ? dates.length + '件をコピー' : '日付を選択';
     apply.onclick = () => {
@@ -149,19 +151,23 @@ function openEventCopy({ref, key, title, span}) {
       if (apply.disabled || !dialog.open) return;
       if (selection()?.join() !== dates.join()) { paint(); return; }
       const copies = dates.map(date => ({
-        id: newId('e'), title, calendarId, date, time, timeEnd,
+        id: newId(task ? 't' : 'e'), title, calendarId, date, time, timeEnd,
+        ...(task ? {
+          done: false, doneAt: null, minutes: minutesOn(ref, key),
+          subs: canEditNotes(ref) ? subsFor(ref, key).map(s => ({ id: newId('s'), title: s.title, done: false })) : []
+        } : {}),
         ...(span ? {endDate: toKey(addDays(fromKey(date), span.dayCount - 1))} : {}),
         place: placeOn(ref, key), who: [...(ref.who || [])], color: ref.color || null,
         createdAt: Date.now()
       }));
-      db.events.push(...copies);
+      db[collection].push(...copies);
       dialog.close();
       $('#detail-scrim').hidden = true;
       save();
       renderAll();
       showUndoToast(copies.length + '件をコピーしました', () => {
         const ids = new Set(copies.map(e => e.id));
-        db.events = db.events.filter(e => !ids.has(e.id));
+        db[collection] = db[collection].filter(e => !ids.has(e.id));
         save();
         renderAll();
       });
