@@ -29,7 +29,12 @@ const { chromium } = require('playwright');
     await page.reload();
     assert.equal(await page.evaluate(() => APP_VERSION), version);
     assert.equal(await page.evaluate(async () => (await caches.match(new URL('assets/gallery.png', location.href))).status), 200);
-    console.log('PASS: Service Worker activation, 31 assets and offline reload');
+    await page.locator('#tc-splash').waitFor({ state: 'hidden' });
+    await page.evaluate(() => setScreen('settings'));
+    await page.click('#design-open', { timeout: 3500 });
+    await page.click('[data-setting="toggleAnimal"]', { timeout: 3500 });
+    assert.equal(await page.locator('.animal-choice:visible').count(), 7);
+    console.log('PASS: Service Worker activation, offline reload and wardrobe');
   } finally {
     if (browser) await browser.close();
     await new Promise((resolve) => server.close(resolve));

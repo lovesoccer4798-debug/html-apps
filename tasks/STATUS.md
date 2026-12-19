@@ -5,8 +5,9 @@
 > 詳細は書かない — このファイルは薄い索引に保ち、詳細は各タスクファイルの作業ログに書く。
 
 - **最終更新**: 2026-12-19
-- **TaskARE v112**: すりガラスの昼夜切替に動物4種の選択設定を追加。トイプードルはグレー。Chromeで昼夜・保存・既存テーマ復帰を確認。[PR #95](https://github.com/lovesoccer4798-debug/html-apps/pull/95)作成済み、未マージ。次はiPhone実機で確認。
-- **TaskARE v111**: [すりガラス5種](../apps/task-calendar/specs/task-calendar-design-styles.md)を作業ブランチで実装。Chromeで45通りと保存・切替を確認。本番未反映。次はiPhone実機での確認と公開判断。
+- **TaskARE v113**: [着せ替え](../apps/task-calendar/specs/task-calendar-design-styles.md)実装済み。専用画面・6分類・7スイッチ・3スタイル・お気に入り5件。Chromeで162通り、長押し、OS追従、オフラインを検証。iPhone実機は未確認。
+- **TaskARE v112**: すりガラスの昼夜切替に動物4種の選択設定を追加。トイプードルはグレー。Chromeで昼夜・保存・既存テーマ復帰を確認。[PR #95](https://github.com/lovesoccer4798-debug/html-apps/pull/95)マージ済み。iPhone実機は未確認。
+- **TaskARE v111**: [すりガラス5種](../apps/task-calendar/specs/task-calendar-design-styles.md)を作業ブランチで実装。Chromeで45通りと保存・切替を確認。PR #95マージ済み。
 - **TaskARE現在地**: PR #93マージ済み。承認済みBuddyの[PR #94](https://github.com/lovesoccer4798-debug/html-apps/pull/94)マージ済み。かわいい3種類・自作透過画像・移動・名前/呼ばれ方/口調・FAQ・無料限定対話。初期OFF。NEST Phaseは変更しない。
 - **公開状況**: Buddy独立WorkerをFree契約確認後に公開済み。課金設定・既存Worker・秘密情報の変更なし。フロントはPRマージ後に反映。公開先・再公開/停止手順は[運用記録](../apps/task-calendar/buddy-worker/README.md)。
 - **検証**: Buddy単体5件＋SQLite runtime 1件、320/390/1440幅・明暗・同意/ログアウト・画像・ドラッグ等の隔離ブラウザー成功。既存自動案内単体18件とv108ブラウザー回帰も成功。公開先401/403確認。実AIの日本語回答は未確認（会話テストはモック）、本人ログインで反映後に確認する。
