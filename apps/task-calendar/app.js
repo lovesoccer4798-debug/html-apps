@@ -646,6 +646,7 @@ function updateThemeToggle() {
   if (!btn) return;
   const t = db.settings.theme || 'auto';
   const mode = effectiveDark() ? 'dark' : 'light';
+  document.documentElement.dataset.appearance = mode;
   btn.dataset.mode = mode;
   syncToggleAnimals();
   btn.setAttribute('aria-pressed', String(mode === 'dark'));
@@ -769,7 +770,7 @@ function applyPalette() {
    背景にグラデーションを敷くテーマは --tc-bg と上端の色が違うので、そのぶんだけ別に持つ。 */
 const PALETTE_TOP = {
   candy: { light: '#fdf4ff', dark: '#241d2e' },
-  aurora: { light: '#0b0f2b', dark: '#0b0f2b' },
+  aurora: { light: '#e6eaff', dark: '#0b0f2b' },
   skyglass: { light: '#dff4ff', dark: '#08172c' },
   nightsea: { light: '#eef0f3', dark: '#13151c' },
   botanical: { light: '#f4f0e4', dark: '#172116' },

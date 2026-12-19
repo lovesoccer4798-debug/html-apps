@@ -2355,17 +2355,18 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 /* 6c Aurora Orbit — オーロラのグラデ地＋控えめな星＋フロストガラス面 */
 :root[data-palette="aurora"] body::before {
   content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;
-  background: linear-gradient(160deg, #0b0f2b, #171b3d);
+  background: linear-gradient(160deg, var(--tc-bg), var(--orbit-horizon, #171b3d));
 }
 :root[data-palette="aurora"] body::after {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .5;
   background-image:
-    radial-gradient(1.5px 1.5px at 18% 22%, #fff, transparent),
-    radial-gradient(1px 1px at 68% 58%, #fff, transparent),
-    radial-gradient(1.5px 1.5px at 42% 78%, #fff, transparent),
-    radial-gradient(1px 1px at 85% 18%, #fff, transparent),
-    radial-gradient(1px 1px at 30% 46%, #fff, transparent),
-    radial-gradient(1.5px 1.5px at 78% 84%, #fff, transparent);
+    radial-gradient(1.5px 1.5px at 18% 22%, var(--orbit-star, white), transparent),
+    radial-gradient(1px 1px at 68% 58%, var(--orbit-star, white), transparent),
+    radial-gradient(1.5px 1.5px at 42% 78%, var(--orbit-star, white), transparent),
+    radial-gradient(1px 1px at 85% 18%, var(--orbit-star, white), transparent),
+    radial-gradient(1px 1px at 30% 46%, var(--orbit-star, white), transparent),
+    radial-gradient(1.5px 1.5px at 78% 84%, var(--orbit-star, white), transparent);
+  background-size: 137px 179px, 83px 121px, 233px 191px, 151px 113px, 109px 227px, 257px 149px;
 }
 :root[data-palette="aurora"] body { background: transparent; }
 :root[data-palette="aurora"] .card,
@@ -3519,3 +3520,10 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 
 .place-results button.place-entry { position: relative; padding-right: 24px; }
 .place-entry::after { content: '›'; position: absolute; right: 4px; top: 50%; transform: translateY(-50%); color: var(--tc-ink2); font-size: 18px; }
+
+/* Keep row separators independent of card shape and selection. */
+:root #scr-cal .mo-grid.timetree .mo-cell {
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--tc-ink) 24%, transparent);
+  border-radius: 0;
+}

@@ -321,10 +321,10 @@
 /* ========================================================================
    フル刷新系テーマパック（6a/6b/6c）— 世界観を固定した着せ替え。
    トークンに加え、style.css 側で走査線／すりガラス／星などの装飾レイヤーを薄く重ねる。
-   ライト/ダーク設定に依存せず固定の見た目にする（後段に置いて確実に適用）。
+   Mode-specific overrides follow the base palettes.
    ======================================================================== */
 
-/* 6a｜Night Terminal — シアン発光1色＋極細ライン＋モノスペースのHUD路線（固定ダーク） */
+/* 6a｜Night Terminal — シアン発光1色＋極細ライン＋モノスペースのHUD路線 */
 :root[data-palette="night"] {
   --tc-bg: #0a0c10; --tc-surface: #0d1016; --tc-line: #1e2530;
   --tc-ink: #dceff3; --tc-ink2: #3e7783; --tc-ink3: #3e7783; --tc-ink4: #2a4a53;
@@ -336,7 +336,7 @@
   --tc-font: "Osaka-Mono", "Noto Sans Mono CJK JP", "MS Gothic", "Roboto Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
-/* 6b｜Bounce Pop — クリーム地＋インク太線＋オフセット影のリソグラフ印刷路線（固定ライト） */
+/* 6b｜Bounce Pop — クリーム地＋インク太線＋オフセット影のリソグラフ印刷路線 */
 :root[data-palette="bounce"] {
   --tc-bg: #fff7ec; --tc-surface: #ffffff; --tc-line: #171310;
   --tc-ink: #171310; --tc-ink2: #6b5f52; --tc-ink3: #8a7d6d; --tc-ink4: #a89c8b;
@@ -347,7 +347,7 @@
   --tc-r-card: 14px; --tc-r-run: 16px; --tc-r-cell: 10px; --tc-r-sheet: 22px; --tc-r-pill: 999px;
 }
 
-/* 6c｜Aurora Orbit — フロストガラス面＋控えめな星＋オーロラ・アクセントの没入路線（固定ダーク） */
+/* 6c｜Aurora Orbit — フロストガラス面＋控えめな星＋オーロラ・アクセントの没入路線 */
 /* 6d: Cloud Candy — 白ベース＋パステルの“にじみ”。彩度を上げず、柔らかい光と浮遊感の影で表現 */
 :root[data-palette="candy"] {
   --tc-bg: #fdf4ff; --tc-surface: #ffffff; --tc-line: #f3e4ff;
@@ -444,4 +444,24 @@
     --tc-line: var(--palette-line-dark); --tc-accent: var(--palette-accent-dark);
     --tc-accent-ink: var(--palette-accent-ink-dark);
   }
+}
+
+:root[data-palette="night"][data-appearance="light"] {
+  --tc-bg:#e6f4f6; --tc-surface:#f9feff; --tc-surface2:#d7ebef; --tc-line:#afced4;
+  --tc-ink:#0b2e39; --tc-ink2:#315969; --tc-ink3:#486e79; --tc-ink4:#607f88;
+  --tc-check-border:#82aeb8; --tc-accent:#006b7c; --tc-accent-bright:#008a9a; --tc-accent-ink:white;
+  --tc-scrim:rgba(10,43,56,.35);
+}
+:root[data-palette="bounce"][data-appearance="dark"] {
+  --tc-bg:#201a28; --tc-surface:#31283b; --tc-surface2:#463950; --tc-line:#685678;
+  --tc-ink:#fff2da; --tc-ink2:#e7d3c8; --tc-ink3:#c6afbd; --tc-ink4:#b09bad;
+  --tc-check-border:#c6afbd; --tc-accent:#ff926a; --tc-accent-bright:#ffcc6b; --tc-accent-ink:#281925;
+  --tc-shadow:3px 3px #100d15; --tc-scrim:rgba(12,8,20,.65);
+}
+:root[data-palette="aurora"][data-appearance="light"] {
+  --tc-bg:#e6eaff; --tc-surface:rgba(255,255,255,.78); --tc-surface2:#e2e0fb; --tc-line:#c3c5e4;
+  --tc-ink:#232851; --tc-ink2:#474e7c; --tc-ink3:#606690; --tc-ink4:#797fa4;
+  --tc-check-border:#939ac9; --tc-accent:#5840b7; --tc-accent-bright:#117c80; --tc-accent-ink:white;
+  --tc-shadow:0 8px 24px #3630841a; --tc-scrim:rgba(31,35,83,.35);
+  --orbit-horizon:#c9f5f1; --orbit-star:#6357af;
 }
