@@ -1650,6 +1650,12 @@ function renderGrid(body) {
     }
     bar.append(row3);
     bar.append(el('p', 'sched-hint2', 'リンク発行: 相手がリンクから日時を選ぶと、あなたのカレンダーに自動で予定が入ります（要ログイン）。'));
+    if (!ui.schedEditCode) {
+      const friends = el('button', 'cta friend-start', '友達と調整　›');
+      friends.type = 'button';
+      friends.addEventListener('click', () => FriendPoll.open(ui.schedSlots));
+      bar.append(friends);
+    }
     const offerList = buildOfferList();
     if (offerList) bar.append(offerList);
     body.append(bar);
@@ -7577,7 +7583,12 @@ function loadScriptOnce(src) {
     document.head.append(sc);
   });
 }
-async function ensureFirebase() { // SDKは必要になった時だけ読み込む（同梱・CDN不使用）
+let firebaseLoading;
+function ensureFirebase() {
+  if (!firebaseLoading) firebaseLoading = startFirebase().catch(err => { firebaseLoading = null; throw err; });
+  return firebaseLoading;
+}
+async function startFirebase() { // SDKは必要になった時だけ読み込む（同梱・CDN不使用）
   if (fbReady) return true;
   if (!window.TC_FIREBASE_CONFIG) return false;
   await loadScriptOnce('vendor/firebase-app-compat.js?v=29');
@@ -8922,7 +8933,7 @@ function applyVisibility() {
   const nav = $('#bottomnav');
   if (nav) nav.classList.toggle('is-dense', nav.querySelectorAll('button:not([hidden])').length >= 7);
   // 隠したビュー・画面を今開いていたら安全な場所へ退避
-  if ((h[`view:${ui.view}`]) && ui.screen === 'cal') ui.view = 'day';
+  if (h[`view:${ui.view}`] && ui.screen === 'cal' && !(ui.schedMode && ui.view === 'grid')) ui.view = 'day';
   if (h[`nav:${ui.screen}`]) { ui.screen = 'cal'; }
   for (const [nav, scr] of Object.entries(NAV_SCREEN)) { // data-navと画面名が違うもの（タスク等）
     if (h[`nav:${nav}`] && ui.screen === scr) ui.screen = 'cal';

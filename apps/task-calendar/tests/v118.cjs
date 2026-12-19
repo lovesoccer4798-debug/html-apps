@@ -43,7 +43,6 @@ const { chromium } = require('playwright');
     assert.deepEqual(failures,[]);
     await page.evaluate(() => {db.settings.palette='night'; applyPalette();});
     await shot('material118');
-    await page.evaluate(() => { document.body.append(buildProfileEdit('テスト', personProfile('テスト'))); });
     const profile = await page.evaluate(() => {
       const name='テスト', fields=['birthday','bloodType','mbti','loveMbti','secretCrush'];
       const card=buildProfileEdit(name, personProfile(name));

@@ -1,0 +1,307 @@
+'use strict';
+
+// A poll has an owner-only header and one existing open -> picked document per guest.
+const FriendPoll = (() => {
+  const MAX = 30;
+  const validCode = code => /^[0-9a-f]{32}$/.test(code);
+  const ref = (code, i) => meetDocRef('poll_' + code + (i == null ? '' : '_' + i));
+  const link = code => location.origin + location.pathname + '#friends=' + code;
+  const label = s => (s.key.slice(0,4) === todayKey().slice(0,4) ? '' : s.key.slice(0,4) + '年 ') + schedSlotLine(s);
+  const expired = s => fromKey(s.key).getTime() + s.startMin * 60000 <= Date.now();
+  const validSlot = s => s && typeof s.key === 'string' && /^\d{4}-\d\d-\d\d$/.test(s.key) &&
+    toKey(fromKey(s.key)) === s.key && Number.isInteger(s.startMin) && s.startMin >= 0 &&
+    [30,60,90].includes(s.durMin) && s.startMin + s.durMin <= 1440;
+  const validName = v => typeof v === 'string' && v.trim().length > 0 && v.length <= 30;
+  const nameKey = v => v.normalize('NFKC').trim().toLowerCase();
+  const validPicks = (p, picks) => Array.isArray(picks) && picks.length <= (p.multi ? p.slots.length : 1) &&
+    picks.every(i => Number.isInteger(i) && !!p.slots[i]) && new Set(picks).size === picks.length;
+  class Notice extends Error {}
+  function check(ok, message) { if (!ok) throw new Notice(message); }
+  function readPoll(snapshot) {
+    const p = snapshot.data();
+    check(p?.kind === 'friends' && ['poll','closed'].includes(p.status) && typeof p.multi === 'boolean' &&
+      typeof p.title === 'string' && p.title.length <= 60 && Number.isInteger(p.limit) && p.limit > 0 && p.limit <= MAX &&
+      Array.isArray(p.slots) && p.slots.length > 0 && p.slots.length <= 5 && p.slots.every(validSlot),
+    'この調整リンクは利用できません。');
+    return p;
+  }
+  function readAnswer(p, snapshot) {
+    const d = snapshot.data();
+    check(d && d.ownerUid === p.ownerUid, '回答欄を読み込めません。');
+    if (d.status === 'open' || d.status === 'closed') return null;
+    const a = d.picked;
+    check(d.status === 'picked' && validName(a?.name) && validPicks(p, a.picks), '形式が正しくない回答があります。');
+    return { name:a.name, picks:a.picks };
+  }
+  async function create(title, limit, multi, slots) {
+    check(fbReady && fbUser, '発行には「設定」からログインしてください。');
+    check(title && title.length <= 60, '予定名を入力してください。');
+    check(Number.isInteger(limit) && limit >= 1 && limit <= MAX, '人数は1〜30人で指定してください。');
+    check(slots.length && slots.length <= 5 && slots.every(s => validSlot(s) && !expired(s)), 'これからの候補を1〜5件選んでください。');
+    check(!slots.some(slotBusy), '重なる予定があります。候補を選び直してください。');
+    check(navigator.onLine, 'オンラインで発行してください。');
+    const code = crypto.randomUUID().replaceAll('-', '');
+    const ownerUid = fbUser.uid;
+    const p = {kind:'friends', ownerUid, status:'poll', title, limit, multi, slots, createdAt:Date.now()};
+    const batch = firebase.firestore().batch();
+    batch.set(ref(code), p);
+    for (let i = 0; i < limit; i++) batch.set(ref(code,i), {ownerUid, status:'open', slots:[], picked:null});
+    await batch.commit();
+    db.settings.friendPolls = [{code, title, ownerUid}, ...(db.settings.friendPolls || [])];
+    persistLocal();
+    return code;
+  }
+  async function load(code) {
+    const get = doc => doc.get({source:'server'});
+    const p = readPoll(await get(ref(code)));
+    const seats = await Promise.all(Array.from({length:p.limit}, (_,i) => get(ref(code,i))));
+    return {p, answers:seats.map(s => readAnswer(p,s)).filter(Boolean)};
+  }
+  async function submit(code, name, picks, previous = -1) {
+    let attempted = -1;
+    check(validName(name), 'ニックネームを入力してください。');
+    return firebase.firestore().runTransaction(async tx => {
+      const p = readPoll(await tx.get(ref(code)));
+      check(p.status === 'poll', '受付は終了しました。');
+      check(validPicks(p,picks) && !p.slots.every(expired) && !picks.some(i => expired(p.slots[i])), '選べる日時を確認してください。');
+      // Read before writing. Concurrent guests compete for the same first free seat.
+      const seats = await Promise.all(Array.from({length:p.limit}, (_,i) => tx.get(ref(code,i))));
+      const answers = seats.map(s => readAnswer(p,s));
+      check(!answers.some(a => a && nameKey(a.name) === nameKey(name)), 'この名前は回答済みです。同名の方は別の呼び名を使ってください。');
+      const index = answers.indexOf(null);
+      check(index >= 0, '募集人数に達しました。');
+      attempted = index;
+      tx.update(ref(code,index), {status:'picked', picked:{name:name.trim(), picks}});
+    }).catch(async err => {
+      // A concurrent write can trigger the one-shot rule before the SDK retries.
+      if (err.code !== 'permission-denied' || attempted <= previous) throw err;
+      const current = (await ref(code,attempted).get({source:'server'})).data();
+      if (current?.status !== 'picked' && current?.status !== 'closed') throw err;
+      return submit(code,name,picks,attempted);
+    });
+  }
+  async function close(code, selected) {
+    return firebase.firestore().runTransaction(async tx => {
+      const p = readPoll(await tx.get(ref(code)));
+      check(fbUser && p.ownerUid === fbUser.uid && p.status === 'poll', '受付状況を更新してください。');
+      if (selected !== null) check(p.slots[selected] && !expired(p.slots[selected]), '過去の日時は確定できません。');
+      const seats = await Promise.all(Array.from({length:p.limit}, (_,i) => tx.get(ref(code,i))));
+      seats.forEach((s,i) => { if (s.data()?.status === 'open') tx.update(ref(code,i), {status:'closed'}); });
+      tx.update(ref(code), {status:'closed', selected});
+    });
+  }
+
+  const dialog = el('dialog','friend-dialog');
+  dialog.setAttribute('aria-labelledby','friend-title');
+  const heading = el('h2');
+  heading.id = 'friend-title';
+  const content = el('div','friend-content');
+  const notice = el('p','friend-notice');
+  notice.setAttribute('role','status');
+  const header = el('div','friend-header');
+  let generation = 0;
+  function button(text, fn, cls = 'friend-action') {
+    const b = el('button',cls,text);
+    b.type = 'button';
+    b.onclick = async () => {
+      const current = generation;
+      b.disabled = true;
+      notice.textContent = '';
+      try { await fn(); }
+      catch (err) {
+        if (current === generation) notice.textContent = err instanceof Notice ? err.message : '通信を確認して、もう一度お試しください。';
+      } finally { b.disabled = false; }
+    };
+    return b;
+  }
+  const dismiss = button('×', () => dialog.close(), 'friend-dismiss');
+  dismiss.setAttribute('aria-label','閉じる');
+  header.append(heading,dismiss);
+  dialog.append(header,content,notice);
+  document.body.append(dialog);
+  dialog.onclose = () => { generation++; };
+  function page(title) {
+    generation++;
+    heading.textContent = title;
+    content.replaceChildren();
+    notice.textContent = '';
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop = 0;
+    return generation;
+  }
+  function field(text, input) {
+    const wrap = el('label','friend-field',text);
+    wrap.append(input);
+    return wrap;
+  }
+  const hint = text => el('p','friend-hint',text);
+  function open(source) {
+    const slots = source.map(({key,startMin,durMin}) => ({key,startMin,durMin}))
+      .sort((a,b) => a.key.localeCompare(b.key) || a.startMin-b.startMin);
+    const token = page('友達と調整');
+    const title = el('input');
+    title.maxLength = 60; title.placeholder = '例：みんなでごはん';
+    const limit = el('input');
+    limit.type = 'number'; limit.min = '1'; limit.max = String(MAX); limit.value = '5'; limit.inputMode = 'numeric';
+    const mode = el('select');
+    mode.append(new Option('複数選択OK','multi'), new Option('1つだけ','single'));
+    const row = el('div','friend-row');
+    row.append(field('回答人数の上限',limit),field('選べる日時',mode));
+    if (slots.length) {
+      content.append(field('予定名',title),row,el('strong','','候補日時'));
+      for (const s of slots) content.append(el('div','friend-time',label(s)));
+      content.append(hint('リンクを知る全員に予定名・日時・ニックネームと回答が表示されます。投票だけでは予定は確定せず、メールも送りません。'));
+      content.append(button('調整リンクを発行',async () => {
+        const code = await create(title.value.trim(), Number(limit.value), mode.value === 'multi', slots);
+        if (token === generation) await show(code,true);
+      },'cta'));
+    } else content.append(hint('時間割で候補を1〜5件選んでから、もう一度ここを開いてください。'));
+    const previous = (db.settings.friendPolls || []).filter(o => o.ownerUid === fbUser?.uid && validCode(o.code));
+    if (previous.length) {
+      content.append(el('strong','','この端末で発行したリンク'));
+      for (const o of previous) content.append(button(o.title + '　›', () => show(o.code,true)));
+    }
+  }
+
+  function results(p, answers, voting) {
+    const box = el('div','friend-results');
+    const table = el('table');
+    const head = table.insertRow();
+    head.append(el('th','','回答者'));
+    const totals = answers.length && table.insertRow();
+    if (totals) totals.append(el('th','','参加可能'));
+    p.slots.forEach((s,i) => {
+      head.append(el('th','',String(i+1)));
+      const n = answers.filter(a => a.picks.includes(i)).length;
+      const all = n > 0 && n === answers.length;
+      const row = el('div','friend-time' + (all ? ' match' : ''));
+      row.append(el('span','',(i+1) + '. ' + label(s)),el('b','',all ? (n === p.limit ? '全員OK' : '回答者全員OK') : n+'人'));
+      if (!voting) box.append(row);
+      if (totals) totals.append(el('td',all ? 'match' : '', n+'人'));
+    });
+    for (const a of answers) {
+      const tr = table.insertRow();
+      tr.append(el('th','',a.name));
+      p.slots.forEach((s,i) => {
+        const yes = a.picks.includes(i);
+        tr.append(el('td',yes ? 'yes' : '',yes ? '○' : '×'));
+      });
+    }
+    if (answers.length) {
+      const scroll = el('div','friend-table');
+      scroll.append(table);
+      box.append(scroll);
+    }
+    return box;
+  }
+  function responseForm(code,p,answers) {
+    const input = el('input');
+    input.maxLength = 30;
+    input.placeholder = '呼ばれたい名前';
+    content.append(field('ニックネーム',input), el('strong','',p.multi ? '参加できる日時をすべて選択' : '参加できる日時を1つ選択'));
+    const options = [];
+    const none = el('input');
+    none.type = 'checkbox';
+    p.slots.forEach((s,i) => {
+      const choice = el('input');
+      choice.type = p.multi ? 'checkbox' : 'radio';
+      choice.name = 'friend-choice';
+      choice.disabled = expired(s);
+      choice.onchange = () => { if (choice.checked) none.checked = false; };
+      options.push(choice);
+      const line = el('label','friend-choice');
+      const count = answers.filter(a => a.picks.includes(i)).length;
+      line.append(choice, el('span','',(i+1) + '. ' + label(s)));
+      if (count) line.append(el('small','',count + '人'));
+      content.append(line);
+    });
+    none.onchange = () => { if (none.checked) options.forEach(o => { o.checked = false; }); };
+    const unavailable = el('label','friend-choice');
+    unavailable.append(none,'今回はどれも難しい');
+    content.append(unavailable,hint('ニックネームと○×は、リンクを知る全員に見えます。回答は1人1回で、送信後は変更できません。'));
+    content.append(button('回答を送る', async () => {
+      const picks = options.flatMap((o,i) => o.checked ? [i] : []);
+      check(picks.length || none.checked, '参加できる日時か「今回はどれも難しい」を選んでください。');
+      const token = generation;
+      await submit(code,input.value,picks);
+      if (token === generation) await show(code,false,true);
+    },'cta'));
+  }
+  function register(code,p,i) {
+    const s = p.slots[i];
+    if (!fbUser || fbUser.uid !== p.ownerUid || db.events.some(e => e.friendPoll === code)) return;
+    db.events.push({id:newId('e'),friendPoll:code,title:p.title,date:s.key,time:tgMinToStr(s.startMin),
+      timeEnd:tgMinToStr(s.startMin+s.durMin),calendarId:'c-default',createdAt:Date.now()});
+    save(); renderAll();
+  }
+  function manage(code,p,answers) {
+    const url = link(code);
+    const urlField = el('input');
+    urlField.readOnly = true; urlField.value = url; urlField.onclick = () => urlField.select();
+    const copy = async text => {
+      try { await navigator.clipboard.writeText(text); notice.textContent = 'コピーしました。'; }
+      catch {
+        const box = el('textarea'); box.readOnly = true; box.value = text; box.rows = 4;
+        content.append(box); box.select(); notice.textContent = '選択した内容をコピーしてください。';
+      }
+    };
+    const row = el('div','friend-row');
+    const intro = '「'+p.title+'」の日程を調整中です。参加できる日時を'+(p.multi ? 'すべて' : '1つ')+'選んでください。';
+    row.append(button('リンクをコピー',()=>copy(url)),button('案内文をコピー',()=>copy([intro,...p.slots.map(label),'ニックネームと回答はみんなに表示されます。',url].join('\n'))));
+    content.append(field('共有リンク',urlField),row);
+    if (p.status !== 'poll') return;
+    const select = el('select');
+    select.append(new Option('確定せずに締め切る',''));
+    p.slots.forEach((s,i) => {
+      if (!expired(s)) select.append(new Option((i+1)+'. '+label(s)+' ・'+answers.filter(a=>a.picks.includes(i)).length+'人',String(i)));
+    });
+    const end = button('受付を締め切る', async () => {
+      const i = select.value === '' ? null : Number(select.value);
+      if (i !== null) check(!slotBusy(p.slots[i]), 'この日時は別の予定と重なっています。');
+      if (!confirm(i === null ? '日時を確定せずに受付を終了しますか？' : label(p.slots[i])+'で締め切り、マイカレンダーに登録しますか？')) return;
+      const token = generation;
+      await close(code,i);
+      if (i !== null) register(code,p,i);
+      if (token === generation) await show(code,true);
+    },'cta');
+    select.onchange = () => { end.textContent = select.value === '' ? '受付を締め切る' : '確定して予定に追加'; };
+    content.append(field('主催者の操作',select),hint('確定した日時はリンクに表示されます。参加者へのメール送信はありません。'),end);
+  }
+  async function show(code, owner=false, sent=false) {
+    const token = page('友達と調整');
+    content.append(hint('回答を読み込み中…'));
+    const refresh = button('回答を更新', () => show(code,owner,sent));
+    try {
+      check(validCode(code) && await ensureFirebase(), 'このリンクは利用できません。');
+      const {p,answers} = await load(code);
+      if (token !== generation) return;
+      const closed = p.status === 'closed';
+      const full = answers.length >= p.limit;
+      const status = closed || p.slots.every(expired) ? '受付終了' : full ? '満員' : '受付中';
+      heading.textContent = p.title;
+      content.replaceChildren();
+      if (sent) content.append(el('strong','','回答を送信しました。'));
+      if (closed && Number.isInteger(p.selected) && p.slots[p.selected]) {
+        content.append(el('strong','friend-time match','確定　'+label(p.slots[p.selected])));
+      }
+      const managing = owner && fbUser?.uid === p.ownerUid;
+      const voting = !managing && !sent && status === '受付中';
+      content.append(hint(status+'　'+answers.length+' / '+p.limit+'人回答　·　'+(p.multi ? '複数選択OK' : '1つだけ')));
+      if (!voting || answers.length) content.append(results(p,answers,voting));
+      if (!voting) content.append(refresh);
+      if (managing) manage(code,p,answers);
+      else if (voting) responseForm(code,p,answers);
+      else if (!closed) content.append(hint('このリンクから、あとで集計と確定日時を確認できます。'));
+    } catch (err) {
+      if (token !== generation) return;
+      content.replaceChildren(hint(err instanceof Notice ? err.message : '読み込めませんでした。通信環境を確認してください。'),refresh);
+    }
+  }
+  function visit() {
+    const code = new URLSearchParams(location.hash.slice(1)).get('friends');
+    if (code) show(code);
+  }
+  window.addEventListener('hashchange',visit);
+  visit();
+  return {open};
+})();
