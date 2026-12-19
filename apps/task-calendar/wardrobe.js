@@ -11,8 +11,10 @@
     'アート・手帳': ['collage', 'letterpress', 'gallery', 'minimalart', 'editorial'],
     'シンプル': ['', 'deepink', 'apricot', 'harbor'],
   };
-  const labels = { palette: '配色デザイン', theme: 'ライト・ダーク', toggleAnimal: '昼夜スイッチ', styleVariant: 'スタイル', navStyle: '下部ナビ', accent: 'アクセントカラー', font: 'フォント' };
+  const labels = { palette: '配色デザイン', theme: 'ライト・ダーク', toggleAnimal: '昼夜スイッチ', styleVariant: 'スタイル', navStyle: '下部ナビ', navIcons: 'アイコン', accent: 'アクセントカラー', font: 'フォント' };
+  const iconNames = { standard: 'スタンダード', minimal: 'ミニマル', round: 'ラウンド', solid: 'ソリッド', geo: 'ジオメトリック' };
   const options = {
+    navIcons: iconNames,
     palette: Object.fromEntries(PALETTES.map(p => [p.id, p.name])),
     theme: THEME_LABEL, toggleAnimal: toggleAnimals,
     navStyle: { auto: '配色に合わせる', formal: 'フォーマル', glass: 'すりガラス', line: 'ライン' },
@@ -25,7 +27,7 @@
 
   // Only appearance fields may cross the backup / favorite boundary.
   function snapshot(source) {
-    const defaults = { palette: '', theme: 'auto', toggleAnimal: selectedSwitch(source), styleVariant: 'round', navStyle: 'auto', accent: 'green', font: 'gothic' };
+    const defaults = { palette: '', theme: 'auto', toggleAnimal: selectedSwitch(source), styleVariant: 'round', navStyle: 'auto', navIcons: 'standard', accent: 'green', font: 'gothic' };
     return Object.fromEntries(Object.keys(labels).map(key => {
       const value = source[key];
       return [key, typeof value === 'string' && Object.hasOwn(options[key], value) ? value : defaults[key]];
@@ -139,11 +141,94 @@
     $('#design-categories').append(button(name, () => { category = name; filterCards(); }));
   }
   for (const [key, label] of Object.entries(labels)) {
+    if (key === 'navIcons') continue;
     const row = button('', () => showPanel(key));
     row.dataset.setting = key;
     row.append(el('span', '', label), el('span', 'design-value'), el('span', 'design-arrow', '›'));
     $('#design-menu').append(row);
   }
+  const paths = {
+    minimal: {
+      today: 'M3 10L12 3L21 10V21H3ZM9 17H15',
+      calendar: 'M3 5H21V21H3ZM7 3V7M17 3V7M3 10H21M8 15H12',
+      insights: 'M3 20H21M5 16L10 10L14 13L21 4M15 4H21V10',
+      anniv: 'M3 9H21V21H3ZM12 9V21M3 13H21M12 9C0 7 7 -3 12 9C24 7 17 -3 12 9',
+      people: 'M7 8a5 5 0 1 0 10 0a5 5 0 1 0-10 0M3 21Q4 15 12 15Q20 15 21 21',
+      tasks: 'M4 4H20V20H4ZM8 12L11 15L17 9',
+      routines: 'M20 10A8 8 0 1 0 19 16M20 4V10H14',
+      memories: 'M3 4H21V20H3ZM3 17L9 11L14 16L17 13L21 17M15 8H16'
+    },
+    round: {
+      today: 'M4 10Q4 8 9 5Q12 2 15 5Q20 8 20 10V17Q20 21 16 21H8Q4 21 4 17ZM9 15Q12 18 15 15',
+      calendar: 'M8 5H16Q21 5 21 10V16Q21 21 16 21H8Q3 21 3 16V10Q3 5 8 5ZM8 3V7M16 3V7M8 13H8.2M12 13H12.2M16 13H16.2M8 17H8.2M12 17H12.2',
+      insights: 'M12 3A9 9 0 1 0 21 12H12ZM16 3Q20 4 21 8H16Z',
+      anniv: 'M12 21C10 20 3 15 3 9C3 3 10 2 12 7C14 2 21 3 21 9C21 15 14 20 12 21Z',
+      people: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M9 10a3 3 0 1 0 6 0a3 3 0 1 0-6 0M6 18Q12 12 18 18',
+      tasks: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M8 12L11 15L16 9',
+      routines: 'M5 8A8 8 0 0 1 20 10M20 5V10H15M19 16A8 8 0 0 1 4 14M4 19V14H9',
+      memories: 'M7 7L9 4H15L17 7Q21 7 21 11V16Q21 20 17 20H7Q3 20 3 16V11Q3 7 7 7ZM8 13a4 4 0 1 0 8 0a4 4 0 1 0-8 0'
+    },
+    solid: {
+      today: 'M2 11L12 2L22 11H20V21H14V14H10V21H4V11Z',
+      calendar: 'M3 5H6V2H9V5H15V2H18V5H21V21H3ZM6 10V18H18V10ZM8 12H11V15H8Z',
+      insights: 'M3 11H7V21H3ZM10 3H14V21H10ZM17 7H21V21H17Z',
+      anniv: 'M2 8H8Q2 3 7 2Q10 1 12 6Q14 1 17 2Q22 3 16 8H22V12H13V8H11V12H2ZM4 14H11V22H4ZM13 14H20V22H13Z',
+      people: 'M7 7a5 5 0 1 0 10 0a5 5 0 1 0-10 0M3 21Q3 14 12 14Q21 14 21 21Z',
+      tasks: 'M3 3H21V21H3ZM6 12L11 17L19 9L17 7L11 13L8 10Z',
+      routines: 'M2 11Q3 4 10 4H15V1L22 6L15 11V8H10Q6 8 6 11ZM22 13Q21 20 14 20H9V23L2 18L9 13V16H14Q18 16 18 13Z',
+      memories: 'M2 4H22V20H2ZM4 17H20L15 11L12 14L8 10ZM14 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0'
+    },
+    geo: {
+      today: 'M2 11L12 2L22 11M5 9V21H19V9M9 21V13H15V21',
+      calendar: 'M3 5H21V21H3ZM3 10H21M9 10V21M15 10V21M3 15H21M7 2V5M17 2V5',
+      insights: 'M3 20V14L8 9L13 14L21 5V20ZM3 9L8 4L13 9',
+      anniv: 'M2 9L6 4H18L22 9L12 21ZM2 9H22M12 21L8 9L12 4L16 9Z',
+      people: 'M8 5L12 3L16 5V10L12 12L8 10ZM3 21V17L8 14L12 17L16 14L21 17V21Z',
+      tasks: 'M3 4H7V8H3ZM11 6H21M3 14L6 17L10 12M13 15H21M3 21H21',
+      routines: 'M3 13V8L7 4H20M16 1L20 4L16 8M21 11V16L17 20H4M8 16L4 20L8 23',
+      memories: 'M3 3H21V21H3ZM3 18L10 11L20 21M14 8L16 6L18 8L16 10Z'
+    }
+  };
+  const navButtons = [...document.querySelectorAll('#bottomnav button[data-nav]')];
+  const originals = new Map(navButtons.map(b => [b.dataset.nav, b.querySelector('svg').cloneNode(true)]));
+  function navIcon(id, style) {
+    const icon = originals.get(id).cloneNode(true);
+    const path = paths[style]?.[id];
+    if (!path) return icon;
+    const shape = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    shape.setAttribute('d', path);
+    icon.replaceChildren(shape);
+    if (style === 'solid') {
+      icon.setAttribute('stroke', 'none');
+      icon.setAttribute('fill', 'currentColor');
+      icon.setAttribute('fill-rule', 'evenodd');
+    } else {
+      icon.setAttribute('stroke-width', style === 'minimal' ? '1.5' : style === 'round' ? '2.3' : '1.8');
+      if (style === 'geo') {
+        icon.setAttribute('stroke-linejoin', 'miter');
+        icon.setAttribute('stroke-linecap', 'butt');
+      }
+    }
+    return icon;
+  }
+  function syncIcons() {
+    const style = snapshot(db.settings).navIcons;
+    for (const b of navButtons) b.querySelector('svg').replaceWith(navIcon(b.dataset.nav, style));
+  }
+  for (const [id, name] of Object.entries(iconNames)) {
+    const b = button('', () => {
+      db.settings.navIcons = id;
+      syncIcons(); save(); refresh();
+    });
+    b.dataset.icons = id;
+    b.append(el('strong', '', name));
+    const strip = el('span');
+    for (const key of originals.keys()) strip.append(navIcon(key, id));
+    b.append(strip);
+    $('#nav-icons').append(b);
+  }
+  syncIcons();
+  document.addEventListener('naviconschange', syncIcons);
   for (const [id, label] of Object.entries(options.navStyle)) {
     const choice = button(label, () => {
       db.settings.navStyle = id;
@@ -159,6 +244,7 @@
   function refresh() {
     const now = snapshot(db.settings);
     for (const b of $('#nav-options').children) b.setAttribute('aria-pressed', String(now.navStyle === b.dataset.navChoice));
+    for (const b of $('#nav-icons').children) b.setAttribute('aria-pressed', String(now.navIcons === b.dataset.icons));
     const sample = $('#sample-toggle').firstElementChild;
     if (!sample) $('#sample-toggle').append($('.animal-choice .eclipse-toggle').cloneNode(true));
     const preview = $('#sample-toggle').firstElementChild;
