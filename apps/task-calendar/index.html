@@ -18,8 +18,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="tokens.css?v=108">
-<link rel="stylesheet" href="style.css?v=114">
+<link rel="stylesheet" href="tokens.css?v=115">
+<link rel="stylesheet" href="style.css?v=115">
 <link rel="stylesheet" href="expressive-themes.css?v=114">
 <link rel="stylesheet" href="booking.css?v=108">
 <link rel="stylesheet" href="buddy.css?v=110">
@@ -473,7 +473,8 @@
         <button type="button" data-type="event">予定</button>
       </div>
       <label class="f-label" for="f-title">タイトル</label>
-      <input type="text" id="f-title" maxlength="120" placeholder="例：朝のストレッチ">
+      <input type="text" id="f-title" maxlength="120" placeholder="例：朝のストレッチ" autocomplete="off">
+      <div id="title-suggestions" aria-live="polite"></div>
       <div class="f-row">
         <div class="f-col">
           <label class="f-label" for="f-date">日付</label>
@@ -528,6 +529,12 @@
           <input type="text" id="f-place" maxlength="60" placeholder="例：池袋 / いつものカフェ">
         </div>
       </div>
+      <div>
+        <label class="f-label">誰と（任意 — タップで選択。設定の「よく会う人」から追加できます）</label>
+        <div class="who-chips" id="f-who-chips"></div>
+        <input type="text" id="f-who" maxlength="120" placeholder="その他の人（「、」区切りで複数OK）">
+        <div class="who-chips who-suggest-box" id="f-who-suggest"></div>
+      </div>
       <div id="event-only-fields" hidden>
         <div class="f-row">
           <div class="f-col">
@@ -535,10 +542,6 @@
             <input type="date" id="f-date-end" class="mono">
           </div>
         </div>
-        <label class="f-label">誰と（任意 — タップで選択。設定の「よく会う人」から追加できます）</label>
-        <div class="who-chips" id="f-who-chips"></div>
-        <input type="text" id="f-who" maxlength="120" placeholder="その他の人（「、」区切りで複数OK）">
-        <div class="who-chips who-suggest-box" id="f-who-suggest"></div>
         <label class="f-label" for="f-meeting">会議リンク（任意・自分で貼る場合）</label>
         <input type="url" id="f-meeting" maxlength="500" placeholder="Zoom などのURL（Meetは上の自動発行が便利）" inputmode="url">
         <div class="who-chips" id="f-meeting-btns">
@@ -927,7 +930,9 @@
 <script src="record-tools.js?v=108"></script>
 <script src="booking-client.js?v=109"></script>
 <script src="buddy.js?v=110"></script>
-<script src="app.js?v=114"></script>
+<script src="vendor/readings.js?v=115"></script>
+<script src="event-tools.js?v=115"></script>
+<script src="app.js?v=115"></script>
 <script src="wardrobe.js?v=113"></script>
 </body>
 </html>

@@ -37,6 +37,42 @@ const { chromium } = require('playwright');
       return failures;
     });
     assert.deepEqual(checks, []);
+    await page.evaluate(() => {
+      const yesterday = toKey(addDays(new Date(), -1));
+      db.tasks = [{id:'t1',title:'連絡',date:yesterday}];
+      db.events = [
+        {id:'a',title:'鳥貴族｜夕食',date:yesterday,time:'18:00',timeEnd:'19:00',place:'駅前',who:['友人']},
+        {id:'b',title:'鳥貴族｜夕食',date:toKey(addDays(new Date(),-4))},
+        {id:'c',title:'連絡',date:todayKey()},
+        {id:'d',title:'連絡',date:toKey(addDays(new Date(),1))},
+        {id:'e',title:'読書会',repeat:'daily',startDate:toKey(addDays(new Date(),-2)),exDates:[yesterday]}
+      ];
+      setScreen('insights');
+    });
+    await page.click('.title-history summary');
+    await page.waitForSelector('.title-history .place-group');
+    assert.equal(await page.locator('.title-history .place-group').count(),2);
+    await page.fill('.title-history .place-query','鳥貴');
+    await page.click('.title-history .place-group');
+    assert.match(await page.innerText('.title-history .place-total'),/2日・2件/);
+    await page.click('.title-history .place-entry');
+    assert.equal(await page.evaluate(() => ui.selectedItemId),await page.evaluate(() => 'a@'+db.events[0].date));
+    await page.evaluate(() => openSheet('add',{type:'event',time:'17:00'}));
+    await page.fill('#f-place','入力済み');
+    await page.fill('#f-title','とり');
+    assert.equal(await page.locator('.title-option').count(),0);
+    await page.evaluate(() => document.querySelector('#f-title').dispatchEvent(new CompositionEvent('compositionupdate',{data:'とりき'})));
+    await page.tap('.title-option');
+    assert.equal(await page.inputValue('#f-title'),'鳥貴族｜夕食');
+    assert.equal(await page.inputValue('#f-time'),'17:00');
+    assert.equal(await page.inputValue('#f-place'),'入力済み');
+    await page.evaluate(() => { closeSheet(); openSheet('add',{type:'task',dateKey:todayKey()}); });
+    await page.fill('#f-title','とりき');
+    await page.tap('.title-option');
+    await page.click('#sheet-save');
+    const task = await page.evaluate(() => db.tasks.at(-1));
+    assert.equal(task.date,await page.evaluate(() => todayKey()));
+    assert.deepEqual([task.title,task.place,task.who,task.time,task.timeEnd],['鳥貴族｜夕食','駅前',['友人'],'18:00','19:00']);
     assert.deepEqual(errors, []);
     console.log('PASS day/night and weekly rules');
   } finally { await browser.close(); }
