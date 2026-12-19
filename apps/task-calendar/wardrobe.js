@@ -11,12 +11,13 @@
     'アート・手帳': ['collage', 'letterpress', 'gallery', 'minimalart', 'editorial'],
     'シンプル': ['', 'deepink', 'apricot', 'harbor'],
   };
-  const labels = { palette: '配色デザイン', theme: 'ライト・ダーク', toggleAnimal: '昼夜スイッチ', styleVariant: 'スタイル', navStyle: '下部ナビ', navIcons: 'アイコン', accent: 'アクセントカラー', font: 'フォント' };
+  const labels = { palette: '配色デザイン', theme: 'ライト・ダーク', toggleAnimal: '昼夜スイッチ', styleVariant: 'スタイル', cardMaterial: 'カードの質感', navStyle: '下部ナビ・アイコン', navIcons: 'アイコン', accent: 'アクセントカラー', font: 'フォント' };
   const iconNames = { standard: 'スタンダード', minimal: 'ミニマル', round: 'ラウンド', solid: 'ソリッド', geo: 'ジオメトリック' };
   const options = {
     navIcons: iconNames,
     palette: Object.fromEntries(PALETTES.map(p => [p.id, p.name])),
     theme: THEME_LABEL, toggleAnimal: toggleAnimals,
+    cardMaterial: { auto: '配色に合わせる', formal: 'フォーマル', glass: 'すりガラス' },
     navStyle: { auto: '配色に合わせる', formal: 'フォーマル', glass: 'すりガラス', line: 'ライン' },
     styleVariant: { round: 'まる', square: 'カクカク', crisp: 'くっきり' },
     accent: Object.fromEntries(Object.entries(APP_ACCENTS).map(([id, a]) => [id, id === 'green' ? '配色に合わせる' : a.name])),
@@ -27,7 +28,7 @@
 
   // Only appearance fields may cross the backup / favorite boundary.
   function snapshot(source) {
-    const defaults = { palette: '', theme: 'auto', toggleAnimal: selectedSwitch(source), styleVariant: 'round', navStyle: 'auto', navIcons: 'standard', accent: 'green', font: 'gothic' };
+    const defaults = { palette: '', theme: 'auto', toggleAnimal: selectedSwitch(source), styleVariant: 'round', cardMaterial: 'auto', navStyle: 'auto', navIcons: 'standard', accent: 'green', font: 'gothic' };
     return Object.fromEntries(Object.keys(labels).map(key => {
       const value = source[key];
       return [key, typeof value === 'string' && Object.hasOwn(options[key], value) ? value : defaults[key]];
@@ -147,6 +148,14 @@
     row.append(el('span', '', label), el('span', 'design-value'), el('span', 'design-arrow', '›'));
     $('#design-menu').append(row);
   }
+  for (const [id, name] of Object.entries(options.cardMaterial)) {
+    const choice = button(name, () => {
+      db.settings.cardMaterial = id;
+      applyPalette(); save(); refresh();
+    });
+    choice.dataset.finish = id;
+    $('#material-options').append(choice);
+  }
   const paths = {
     minimal: {
       today: 'M3 10L12 3L21 10V21H3ZM9 17H15',
@@ -243,6 +252,7 @@
   }
   function refresh() {
     const now = snapshot(db.settings);
+    for (const b of $('#material-options').children) b.setAttribute('aria-pressed', String(now.cardMaterial === b.dataset.finish));
     for (const b of $('#nav-options').children) b.setAttribute('aria-pressed', String(now.navStyle === b.dataset.navChoice));
     for (const b of $('#nav-icons').children) b.setAttribute('aria-pressed', String(now.navIcons === b.dataset.icons));
     const sample = $('#sample-toggle').firstElementChild;

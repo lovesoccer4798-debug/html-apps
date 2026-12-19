@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v117';
+const APP_VERSION = 'v118';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -758,6 +758,8 @@ function applyPalette() {
   const p = db.settings.palette;
   const palette = PALETTES.find(item => item.id === (p || ''));
   document.documentElement.toggleAttribute('data-glass', !!palette?.glass);
+  const material = db.settings.cardMaterial;
+  document.documentElement.dataset.cardMaterial = ['formal', 'glass'].includes(material) ? material : p === 'waterglass' ? 'glass' : 'auto';
   const nav = db.settings.navStyle;
   document.documentElement.dataset.nav = ['glass','formal','line'].includes(nav) ? nav : palette?.glass ? 'glass' : 'formal';
   document.documentElement.toggleAttribute('data-photo', ['collage', 'gallery', 'aquarium', 'woodland', 'cosmos'].includes(p));
@@ -3625,10 +3627,17 @@ function renderInsights() {
 /* ========== 人ごとの振り返り（プロフィール帳・思い出） ==========
    予定の「誰と」を集計。期間内に2回以上会った人を回数つきで表示し、
    タップでその人の履歴＋プロフィール帳（自由記入）を開く。 */
+const PROFILE_TYPES = [
+  { key: 'bloodType', label: '血液型', ph: '例：A型', icon: 'heart' },
+  { key: 'mbti', label: 'MBTI', ph: '例：ENFP', icon: 'sparkles' },
+  { key: 'loveMbti', label: '恋愛MBTI', ph: 'タイプ名やアルファベットで自由に', icon: 'heart' },
+];
 const PROFILE_FIELDS = [
   { key: 'nick', label: '呼び方（ニックネーム）', ph: '例：むらやん' },
   { key: 'relation', label: '関係性', ph: '例：大学の友だち・同僚・家族' },
   { key: 'birthday', label: '誕生日', ph: '例：2001/12/18（年を入れると年齢を自動計算）' },
+  ...PROFILE_TYPES,
+  { key: 'secretCrush', label: '好きな人はいる？', ph: '書きたいときだけでOK', icon: 'heart' },
   { key: 'age', label: '年齢', ph: '例：28' },
   { key: 'personality', label: '性格', ph: '例：明るい・聞き上手', multi: true, icon: 'sparkles' },
   { key: 'likes', label: '好きなところ', ph: '一緒にいて落ち着く、話が面白い…', multi: true, icon: 'heart' },
@@ -3646,6 +3655,8 @@ const PROFILE_SOCIAL_FIELDS = [
 const PROFILE_GUESTBOOK_FIELDS = [
   { key: 'fromName', label: '名前・呼ばれ方', ph: '例：むらやん' },
   { key: 'nickname', label: 'みんなから何て呼ばれてた？', ph: '例：むらやん、先生、ボス' },
+  { key: 'birthday', label: '誕生日はいつ？', ph: '例：12月18日（月日だけでOK）' },
+  ...PROFILE_TYPES,
   { key: 'currentMood', label: '最近ハマっていること', ph: '最近の自分っぽいものを教えて' },
   { key: 'favorite', label: '好きなもの・推し', ph: '食べ物、場所、曲、人、なんでも' },
   { key: 'personality', label: '自分をひとことで言うと？', ph: '例：考えすぎる陽キャ' },
@@ -4434,7 +4445,7 @@ setInterval(() => {
       }
       if (!d) { bodyEl.append(el('p', 'hint', 'このリンクは見つかりませんでした。')); return; }
       if (d.status !== 'open') { bodyEl.append(el('p', 'hint', 'このプロフィール帳リンクは締め切られています。')); return; }
-      bodyEl.append(el('p', 'meet-sub', `${d.owner || '友だち'}さんに届く、懐かしプロフィール帳です。答えたいところだけでOK。`));
+      bodyEl.append(el('p', 'meet-sub', `${d.owner || '友だち'}さんに届く、懐かしプロフィール帳です。答えたいところだけでOK。リンクを知っている人が回答を読めるため、共有してよい内容だけ書いてください。`));
       const form = el('div', 'prof-public-form');
       const inputs = {};
       (d.questions || PROFILE_GUESTBOOK_FIELDS).forEach((q) => {
