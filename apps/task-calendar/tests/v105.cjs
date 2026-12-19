@@ -35,9 +35,11 @@ const { chromium } = require('playwright');
       for (const palette of ['collage', 'letterpress', 'gallery', 'aquarium', 'woodland', 'cosmos']) for (const theme of ['light', 'dark']) {
         await page.evaluate(({ palette, theme }) => {
           db.settings.palette = palette; db.settings.theme = theme; applyTheme(); applyPalette(); setScreen('settings');
-          [...document.querySelectorAll('.acc')].find((e) => e.querySelector('.acc-title')?.textContent === 'デザイン').classList.add('is-open');
+          document.querySelector('#design-open').click();
+          document.querySelector('[data-setting="palette"]').click();
         }, { palette, theme });
         await page.waitForTimeout(220);
+        await page.click('#design-done');
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
         if (width < 768) {
           const box = await page.locator('#scr-settings > .appbar').boundingBox();

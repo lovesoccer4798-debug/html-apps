@@ -81,7 +81,7 @@ const { chromium } = require('playwright');
         await page.waitForTimeout(250);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), JSON.stringify({ width, palette, theme, overflow: await page.evaluate(() => [...document.querySelectorAll('#scr-cal *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).slice(0, 8).map((e) => [e.className, e.getBoundingClientRect().right])) }));
         assert.equal(await page.locator('.cal-chips').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgba(0, 0, 0, 0)');
-        if (theme === 'light') assert.equal(await page.locator('.eclipse-orb').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(255, 255, 255)');
+        if (theme === 'light') assert.equal(await page.locator('#theme-toggle .eclipse-orb').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(255, 255, 255)');
         if (width !== 320) await page.screenshot({ path: `/tmp/taskare-v106/${palette}-${theme}-${width}.png`, animations: 'disabled' });
       }
     }

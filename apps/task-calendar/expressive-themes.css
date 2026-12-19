@@ -350,27 +350,27 @@
   :root[data-glass] .bottomnav button.is-active .icon { background: none; transform: translateY(-2px); }
   :root[data-glass] .bottomnav button span { margin-top: 3px; }
 }
-[data-glass] .eclipse-toggle {
+body .eclipse-toggle {
   background: linear-gradient(#87c5ff, #ffe1bc 68%, #c996a6);
   border-color: #ffffff80; box-shadow: inset 0 1px 3px #13244066, 0 1px 3px #17233733;
 }
-[data-glass] .eclipse-toggle[data-mode="dark"] {
+body .eclipse-toggle[data-mode="dark"] {
   background: linear-gradient(#0d1435, #464986 64%, #eea5ad);
 }
-[data-glass] .eclipse-orb {
+body .eclipse-toggle .eclipse-orb {
   width: 18px; height: 18px; top: 5px; left: 5px;
   background: radial-gradient(at 40% 30%, white, #fff6ba 54%, #ffb74a);
   box-shadow: 0 0 7px #fff2b9;
 }
-[data-glass] [data-mode="dark"] .eclipse-orb {
+body [data-mode="dark"] .eclipse-orb {
   transform: translateX(24px); background: #fff9dd;
   mask-image: radial-gradient(circle at 27% 27%, transparent 42%, black 46%);
 }
-[data-glass] .eclipse-toggle::after,
-[data-glass] .eclipse-orb::after { display: none; }
-[data-glass] .eclipse-stars i { top: 4px; width: 2px; height: 2px; }
-[data-glass] .eclipse-stars i:nth-child(2) { top: 7px; left: 24px; }
-[data-glass] .eclipse-toggle::before {
+body .eclipse-toggle::after,
+body .eclipse-toggle .eclipse-orb::after { display: none; }
+body .eclipse-stars i { top: 4px; width: 2px; height: 2px; }
+body .eclipse-stars i:nth-child(2) { top: 7px; left: 24px; }
+body .eclipse-toggle::before {
   content: ''; position: absolute; left: 26px; bottom: -3px; width: 22px; height: 22px;
   border-radius: 50% 55% 40% 46%; transform: rotate(-12deg);
   background: radial-gradient(ellipse 2px 1.5px at 44% 61%, #ffb567 90%, transparent),
@@ -381,24 +381,22 @@
     linear-gradient(150deg, #30304b, #090a19);
   box-shadow: 3px -6px 0 -5px #17172b, -5px 6px 0 -3px #101125;
 }
-[data-glass] [data-mode="dark"].eclipse-toggle::before { transform: translateX(-22px) scaleX(-1) rotate(-12deg); }
+body [data-mode="dark"].eclipse-toggle::before { transform: translateX(-22px) scaleX(-1) rotate(-12deg); }
 @media (prefers-reduced-motion: no-preference) {
-  [data-glass] .eclipse-toggle::before { transition: transform .48s ease; }
+  body .eclipse-toggle::before { transition: transform .48s ease; }
 }
 
-[data-glass] .eclipse-toggle[data-animal="squirrel"] { --animal-art: url('./assets/toggle-squirrel.svg'); }
-[data-glass] .eclipse-toggle[data-animal="sheep"] { --animal-art: url('./assets/toggle-sheep.svg'); }
-[data-glass] .eclipse-toggle[data-animal="poodle"] { --animal-art: url('./assets/toggle-poodle.svg'); }
-[data-glass] .eclipse-toggle[data-animal]:not([data-animal="bird"])::before {
+body .eclipse-toggle[data-animal="squirrel"] { --animal-art: url('./assets/toggle-squirrel.svg'); }
+body .eclipse-toggle[data-animal="sheep"] { --animal-art: url('./assets/toggle-sheep.svg'); }
+body .eclipse-toggle[data-animal="poodle"] { --animal-art: url('./assets/toggle-poodle.svg'); }
+body .eclipse-toggle:is([data-animal="squirrel"],[data-animal="sheep"],[data-animal="poodle"])::before {
   left: 24px; bottom: -1px; width: 27px; height: 27px;
   border-radius: 0; box-shadow: none; background: var(--animal-art) center / contain no-repeat;
   transform: rotate(-6deg);
 }
-[data-glass] .eclipse-toggle[data-animal]:not([data-animal="bird"])[data-mode="dark"]::before {
+body .eclipse-toggle:is([data-animal="squirrel"],[data-animal="sheep"],[data-animal="poodle"])[data-mode="dark"]::before {
   transform: translateX(-23px) scaleX(-1) rotate(-6deg);
 }
-.animal-picker { border: 0; min-width: 0; padding: 0; margin: 0 0 18px; }
-.animal-picker legend { padding: 0 0 10px; font-size: 14px; font-weight: 700; }
 #toggle-animals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .animal-choice {
   position: relative; display: grid; justify-items: center; align-content: center; gap: 6px;
