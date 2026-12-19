@@ -68,3 +68,113 @@ function resetTitleSuggestions() {
 document.getElementById('f-title').addEventListener('compositionupdate', e => {
   e.target.suggestComposition?.(e.data || e.target.value);
 });
+
+function openEventCopy({ref, key, title, span}) {
+  const dialog = $('#copy-dialog');
+  const from = $('#copy-from'), to = $('#copy-to'), apply = $('#copy-apply');
+  const manual = new Set(), weekdays = new Set(), excluded = new Set();
+  const calendarId = isSharedCal(ref.calendarId) ? 'c-default' : ref.calendarId || 'c-default';
+  const target = db.calendars.find(c => c.id === calendarId)?.name || 'マイカレンダー';
+  const time = timeOn(ref, key), timeEnd = timeEndOn(ref, key);
+  const week = [1,2,3,4,5,6,0];
+  let month = fromKey(key);
+  month.setDate(1);
+  from.min = from.value = todayKey();
+  to.min = from.min;
+  to.value = toKey(addDays(new Date(), 27));
+  $('#copy-weekly').open = false;
+  $('#copy-source').textContent = [title, time].filter(Boolean).join(' · ');
+  $('#copy-target').textContent = 'コピー先　' + target + '　／　招待・メモ・日記なし';
+  $('#copy-close').onclick = () => dialog.close();
+
+  function duplicate(date) {
+    return date === key || date === ref.date || db.events.some(e =>
+      (e.calendarId || 'c-default') === calendarId && occursOn(e, date) &&
+      titleForKey(e, date) === title && timeOn(e, date) === time);
+  }
+  function selection() {
+    const dates = new Set(manual);
+    if (weekdays.size) {
+      const start = from.value < todayKey() ? todayKey() : from.value;
+      if (!from.value || !to.value || to.value < start || to.value.length !== 10) return null;
+      const end = fromKey(to.value);
+      for (let day = fromKey(start); day <= end; day = addDays(day, 1)) {
+        const date = toKey(day);
+        if (weekdays.has(day.getDay()) && !excluded.has(date)) dates.add(date);
+        if (dates.size > 366) return [...dates];
+      }
+    }
+    return [...dates].sort().filter(date => !duplicate(date));
+  }
+  function button(label, toggle) {
+    const b = el('button', '', label);
+    b.type = 'button';
+    b.onclick = () => { toggle(); paint(); };
+    return b;
+  }
+  function paint() {
+    const dates = selection();
+    const days = $('#copy-days');
+    days.replaceChildren(...week.map(i => el('span', '', WD_JA[i])));
+    $('#copy-month').textContent = month.getFullYear() + '年' + (month.getMonth()+1) + '月';
+    for (let day = month; day.getMonth() === month.getMonth(); day = addDays(day, 1)) {
+      const date = toKey(day);
+      const selected = dates?.includes(date) || false;
+      const b = button(day.getDate(), () => {
+        if (selected) { manual.delete(date); excluded.add(date); }
+        else { excluded.delete(date); manual.add(date); }
+      });
+      if (day === month) b.style.gridColumnStart = week.indexOf(day.getDay()) + 1;
+      b.setAttribute('aria-label', date);
+      b.setAttribute('aria-pressed', String(selected));
+      if (date === todayKey()) b.setAttribute('aria-current','date');
+      b.disabled = duplicate(date);
+      days.append(b);
+    }
+    $('#copy-weekdays').replaceChildren(...week.map(i => {
+      const b = button(WD_JA[i], () => {
+        if (weekdays.has(i)) weekdays.delete(i); else weekdays.add(i);
+        for (const date of excluded) if (fromKey(date).getDay() === i) excluded.delete(date);
+      });
+      b.setAttribute('aria-pressed', String(weekdays.has(i)));
+      b.setAttribute('aria-label', '毎週' + WD_JA[i] + '曜日');
+      return b;
+    }));
+    const error = !dates ? '今日以降の期間を指定してください' : dates.length > 366 ? '一度に選べるのは366件までです' : '';
+    $('#copy-status').textContent = error || (dates.length ? dates[0] + (dates.length > 1 ? ' 〜 ' + dates.at(-1) : '') : '元の日と同名・同時刻の予定がある日は除きます');
+    apply.disabled = !!error || !dates?.length;
+    apply.textContent = !apply.disabled ? dates.length + '件をコピー' : '日付を選択';
+    apply.onclick = () => {
+      // Recheck after midnight or a background sync, before committing the preview.
+      if (apply.disabled || !dialog.open) return;
+      if (selection()?.join() !== dates.join()) { paint(); return; }
+      const copies = dates.map(date => ({
+        id: newId('e'), title, calendarId, date, time, timeEnd,
+        ...(span ? {endDate: toKey(addDays(fromKey(date), span.dayCount - 1))} : {}),
+        place: placeOn(ref, key), who: [...(ref.who || [])], color: ref.color || null,
+        createdAt: Date.now()
+      }));
+      db.events.push(...copies);
+      dialog.close();
+      $('#detail-scrim').hidden = true;
+      save();
+      renderAll();
+      showUndoToast(copies.length + '件をコピーしました', () => {
+        const ids = new Set(copies.map(e => e.id));
+        db.events = db.events.filter(e => !ids.has(e.id));
+        save();
+        renderAll();
+      });
+    };
+  }
+  from.onchange = to.onchange = () => {
+    if (from.value && from.value < todayKey()) from.value = todayKey();
+    to.min = from.value || todayKey();
+    paint();
+  };
+  $('#copy-prev').onclick = () => { month.setMonth(month.getMonth()-1); paint(); };
+  $('#copy-next').onclick = () => { month.setMonth(month.getMonth()+1); paint(); };
+  paint();
+  dialog.showModal();
+  dialog.scrollTop = 0;
+}
