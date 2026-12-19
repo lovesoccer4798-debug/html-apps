@@ -6161,8 +6161,8 @@ function routineWeek(r, weekStart) {
   const done = days.filter(Boolean).length;
   return { days, done, pass: done >= (r.targetPerWeek || R_DEFAULT_TARGET) };
 }
-function routineStreakWeeks(r) {
-  let s = startOfWeekMon(new Date());
+function routineStreakWeeks(r, weekStart = startOfWeekMon(new Date())) {
+  let s = weekStart;
   let n = routineWeek(r, s).pass ? 1 : 0;
   s = addDays(s, -7);
   while (s >= fromKey(r.startDate || todayKey()) || routineWeek(r, s).pass) {
@@ -6172,6 +6172,16 @@ function routineStreakWeeks(r) {
   }
   return n;
 }
+
+function refreshRoutineDay() {
+  if (ui.screen === 'routines' && ui.routineTab === 'routines' && $('#routines-body').dataset.day !== todayKey()) renderRoutines();
+}
+function scheduleRoutineDay() {
+  const now = new Date();
+  setTimeout(() => { refreshRoutineDay(); scheduleRoutineDay(); }, addDays(now, 1) - now + 100);
+}
+scheduleRoutineDay();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshRoutineDay(); });
 
 function renderRoutines() {
   const body = $('#routines-body');
@@ -6189,6 +6199,24 @@ function renderRoutines() {
   if ((ui.routineTab || 'routines') === 'vision') { vbPicked = null; renderVisions(body); return; }
   if ((ui.routineTab || 'routines') === 'packages') { renderPackages(body); return; }
 
+  const tKey = todayKey();
+  body.dataset.day = tKey;
+  const ended = r => Boolean(r.periodEnd && r.periodEnd < tKey);
+  const archived = !!ui.showEndedRoutines;
+  const rows = db.routines.filter(r => ended(r) === archived);
+  const status = el('div');
+  status.id = 'routine-status';
+  for (const [past, label] of [[false, '進行中'], [true, '終了済み']]) {
+    const b = el('button', '', label);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(archived === past));
+    b.append(el('small', '', String(archived === past ? rows.length : db.routines.length - rows.length)));
+    b.onclick = () => { ui.showEndedRoutines = past; renderRoutines(); };
+    status.append(b);
+  }
+  body.append(status);
+  if (archived) rows.sort((a,b) => b.periodEnd.localeCompare(a.periodEnd));
+
   const ctaRow = el('div', 'r-cta-row');
   const addBtn = el('button', 'cta', '＋ 新しいルーティン');
   addBtn.type = 'button';
@@ -6197,16 +6225,15 @@ function renderRoutines() {
   importBtn.type = 'button';
   importBtn.addEventListener('click', openImportSheet);
   ctaRow.append(addBtn, importBtn);
-  body.append(ctaRow);
+  if (!archived) body.append(ctaRow);
 
-  if (db.routines.length === 0) {
-    body.append(el('p', 'empty', 'ゴールに向けた習慣の束を「ルーティン」としてまとめられます。例：「ダイエット計画」に ウォーキング・体重記録…。週の目標日数をクリアすると合格！'));
+  if (!rows.length) {
+    body.append(el('p', 'empty', archived ? '終了日の翌日から、ここに表示されます。' : db.routines.length ? '進行中のルーティンはありません。' : 'ゴールに向けた習慣の束を「ルーティン」としてまとめられます。例：「ダイエット計画」に ウォーキング・体重記録…。週の目標日数をクリアすると合格！'));
     return;
   }
 
-  const weekStart = startOfWeekMon(new Date());
-  const tKey = todayKey();
-  for (const r of db.routines) {
+  for (const r of rows) {
+    const weekStart = startOfWeekMon(fromKey(archived ? r.periodEnd : tKey));
     const accent = (ACCENTS[r.color] || ACCENTS.green)[effectiveDark() ? 'dark' : 'light'];
     const card = el('div', `r-card${r.pausedFrom ? ' is-paused' : ''}`);
     card.style.borderLeftColor = accent;
@@ -6219,10 +6246,9 @@ function renderRoutines() {
     if (r.goal) head.append(el('p', 'r-goal', `ゴール: ${r.goal}`));
     if (r.periodStart || r.periodEnd) { // プロジェクト期間
       const fmt = (k) => { if (!k) return ''; const d = fromKey(k); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; };
-      const over = r.periodEnd && todayKey() > r.periodEnd;
-      const p = el('p', `r-period${over ? ' is-over' : ''}`);
+      const p = el('p', 'r-period');
       p.innerHTML = ICONS.calendar;
-      p.append(` ${fmt(r.periodStart) || '開始'}〜${fmt(r.periodEnd) || '無期限'}${over ? '（終了）' : ''}`);
+      p.append(` ${fmt(r.periodStart) || '開始'}〜${fmt(r.periodEnd) || '無期限'}`);
       head.append(p);
     }
 
@@ -6231,6 +6257,7 @@ function renderRoutines() {
     } else {
       const w = routineWeek(r, weekStart);
       const weekRow = el('div', 'r-week');
+      if (archived) weekRow.append(el('span', 'r-count', '最終週'));
       const dots = el('span', 'r-dots');
       w.days.forEach((done, i) => {
         const key = toKey(addDays(weekStart, i));
@@ -6240,10 +6267,10 @@ function renderRoutines() {
       });
       weekRow.append(dots);
       weekRow.append(el('span', 'r-count', `${w.done}/${r.targetPerWeek || R_DEFAULT_TARGET}日`));
-      if (w.pass) weekRow.append(el('span', 'pass-chip', '今週合格'));
+      if (w.pass) weekRow.append(el('span', 'pass-chip', archived ? '合格' : '今週合格'));
       const streakEl = el('span', 'r-streak');
       streakEl.append('連続 ');
-      streakEl.append(el('b', '', String(routineStreakWeeks(r))));
+      streakEl.append(el('b', '', String(routineStreakWeeks(r, weekStart))));
       streakEl.append('週');
       weekRow.append(streakEl);
       head.append(weekRow);
@@ -6274,7 +6301,7 @@ function renderRoutines() {
       r.active = !r.pausedFrom;
       save(); renderAll();
     });
-    actions.append(toggle);
+    if (!archived) actions.append(toggle);
     actions.append(el('span', 'spacer'));
     const editBtn = el('button', 'iconbtn');
     editBtn.type = 'button'; editBtn.setAttribute('aria-label', '編集');
@@ -6302,7 +6329,7 @@ function renderRoutines() {
       const hist = el('div', 'r-history');
       for (let wk = 0; wk < 12; wk += 1) {
         const ws = addDays(weekStart, -7 * wk);
-        if (toKey(ws) < (r.startDate || tKey) && wk > 0) break;
+        if (toKey(addDays(ws, 6)) < (r.periodStart || r.startDate || tKey) && wk > 0) break;
         const info = routineWeek(r, ws);
         const row = el('div', 'r-hist-row');
         row.append(el('span', 'r-hist-label', `${ws.getMonth() + 1}/${ws.getDate()}〜`));
@@ -6538,6 +6565,7 @@ $('#r-form').addEventListener('submit', (e) => {
   db.tasks = db.tasks.filter((t) => t.routineId !== r.id || keptIds.has(t.id) || handleRemoved(t));
   db.events = db.events.filter((e) => e.routineId !== r.id || keptIds.has(e.id) || handleRemoved(e));
 
+  ui.showEndedRoutines = Boolean(periodEnd && periodEnd < todayKey());
   save();
   $('#routine-scrim').hidden = true;
   routineEditing = null;
