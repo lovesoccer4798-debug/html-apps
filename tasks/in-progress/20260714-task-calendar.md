@@ -574,3 +574,8 @@ PR #95マージ済み。配色27種類を確認。配色側の角丸上書きが
 [予定の再利用](../../apps/task-calendar/specs/task-calendar-repeat.md)と週線・昼夜配色の調整に着手。曜日指定の期間と件数確認、入力済み欄を保った補完はオーナー確認済み。
 
 v115実装完了。[PR #98](https://github.com/lovesoccer4798-debug/html-apps/pull/98)を作成。Chromeで tests/v115.cjs・v114.cjs・v113.cjs・offline.cjs 通過。入力中の読み、2件以上の履歴、個別と曜日指定の合算・過去日除外・取り消し、27配色×昼夜×3形状を確認。iPhone実機で日本語変換中のタップと日付ピッカーは未確認。読みの制約は[ADR](../../docs/adr/20261219-taskare-title-reading.md)を参照。
+
+## 2026-12-19 v116
+既存の複数月コピーをタスクへ拡張。写真の見出し、下部ナビ、アクセントに連動するすりガラス配色を調整。
+
+v116 実装完了。ブランチ codex/taskare-glass-navigation。Chromeで v116・v115・v114・v113・offline が通過。28配色×昼夜×3形状、写真5配色の3つの月表示、タスク複製・取り消し、スワイプ時にのみ削除ボタンが見えることを確認。iPhone実機の描画は未確認。

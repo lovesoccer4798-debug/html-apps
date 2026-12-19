@@ -4,17 +4,18 @@
   const page = $('#wardrobe'), quick = $('#design-quick'), editor = $('#design-editor');
   const toggle = $('#theme-toggle');
   const categories = {
-    'すりガラス': ['polar', 'pearl', 'tidal', 'amber', 'silver'],
+    'すりガラス': ['waterglass', 'polar', 'pearl', 'tidal', 'amber', 'silver'],
     '自然・風景': ['aquarium', 'woodland', 'skyglass', 'nightsea', 'botanical', 'sunsetglass'],
     '幻想・宇宙': ['cosmos', 'aurora', 'night', 'neon'],
     'ポップ': ['bounce', 'candy', 'atelier'],
     'アート・手帳': ['collage', 'letterpress', 'gallery', 'minimalart', 'editorial'],
     'シンプル': ['', 'deepink', 'apricot', 'harbor'],
   };
-  const labels = { palette: '配色デザイン', theme: 'ライト・ダーク', toggleAnimal: '昼夜スイッチ', styleVariant: 'スタイル', accent: 'アクセントカラー', font: 'フォント' };
+  const labels = { palette: '配色デザイン', theme: 'ライト・ダーク', toggleAnimal: '昼夜スイッチ', styleVariant: 'スタイル', navStyle: '下部ナビ', accent: 'アクセントカラー', font: 'フォント' };
   const options = {
     palette: Object.fromEntries(PALETTES.map(p => [p.id, p.name])),
     theme: THEME_LABEL, toggleAnimal: toggleAnimals,
+    navStyle: { auto: '配色に合わせる', formal: 'フォーマル', glass: 'すりガラス', line: 'ライン' },
     styleVariant: { round: 'まる', square: 'カクカク', crisp: 'くっきり' },
     accent: Object.fromEntries(Object.entries(APP_ACCENTS).map(([id, a]) => [id, id === 'green' ? '配色に合わせる' : a.name])),
     font: { gothic: 'ゴシック', rounded: '丸ゴシック', mincho: '明朝', mono: '等幅' },
@@ -24,7 +25,7 @@
 
   // Only appearance fields may cross the backup / favorite boundary.
   function snapshot(source) {
-    const defaults = { palette: '', theme: 'auto', toggleAnimal: selectedSwitch(source), styleVariant: 'round', accent: 'green', font: 'gothic' };
+    const defaults = { palette: '', theme: 'auto', toggleAnimal: selectedSwitch(source), styleVariant: 'round', navStyle: 'auto', accent: 'green', font: 'gothic' };
     return Object.fromEntries(Object.keys(labels).map(key => {
       const value = source[key];
       return [key, typeof value === 'string' && Object.hasOwn(options[key], value) ? value : defaults[key]];
@@ -143,8 +144,21 @@
     row.append(el('span', '', label), el('span', 'design-value'), el('span', 'design-arrow', '›'));
     $('#design-menu').append(row);
   }
+  for (const [id, label] of Object.entries(options.navStyle)) {
+    const choice = button(label, () => {
+      db.settings.navStyle = id;
+      applyPalette(); save(); refresh();
+    });
+    choice.dataset.navChoice = id;
+    const icon = el('span', 'nav-sample');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = ICONS.calendar || ICONS.check;
+    choice.prepend(icon);
+    $('#nav-options').append(choice);
+  }
   function refresh() {
     const now = snapshot(db.settings);
+    for (const b of $('#nav-options').children) b.setAttribute('aria-pressed', String(now.navStyle === b.dataset.navChoice));
     const sample = $('#sample-toggle').firstElementChild;
     if (!sample) $('#sample-toggle').append($('.animal-choice .eclipse-toggle').cloneNode(true));
     const preview = $('#sample-toggle').firstElementChild;
