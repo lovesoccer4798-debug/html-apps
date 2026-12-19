@@ -1147,6 +1147,7 @@ function buildItemCard(it, { compact = false, showTime = false } = {}) {
 
 function setScreen(screen) {
   if (screen === 'settings' && ui.screen !== 'settings') ui.prevScreen = ui.screen;
+  if (screen !== 'settings') $('.notion-connection')?.removeAttribute('open');
   ui.screen = screen;
   renderAll();
 }
@@ -2561,6 +2562,24 @@ function buildDayInfo(d) {
   return bar;
 }
 
+function appendDayRecords(body, key) {
+  if (!sectionHidden('daylog')) body.append(buildDayLogCard(key));
+  if (!notionReady()) return;
+  const send = el('button', 'notion-day-send', 'この日をNotionに送る');
+  send.type = 'button';
+  send.addEventListener('click', async () => {
+    send.disabled = true;
+    send.textContent = '送信中…';
+    try {
+      await notionPush(key, { silent: false });
+    } finally {
+      send.disabled = false;
+      send.textContent = 'この日をNotionに送る';
+    }
+  });
+  body.append(send);
+}
+
 function renderDay(body) {
   const key = toKey(ui.cursor);
   if (key === todayKey()) {
@@ -2595,7 +2614,7 @@ function renderDay(body) {
 
   if (items.length === 0) {
     body.append(el('p', 'empty', 'まだ何もありません。右下の「＋」からタスクや予定を追加してみましょう。'));
-    if (!sectionHidden('daylog')) body.append(buildDayLogCard(key));
+    appendDayRecords(body, key);
     return;
   }
   const tl = el('div', 'tl');
@@ -2630,7 +2649,7 @@ function renderDay(body) {
     tl.append(row);
   }
   body.append(tl);
-  if (!sectionHidden('daylog')) body.append(buildDayLogCard(key));
+  appendDayRecords(body, key);
 }
 
 // まとめ日記の名前（設定で変更可・空欄なら既定）
@@ -4454,6 +4473,15 @@ function setupSettingsAccordion() {
     }
   });
   body.textContent = '';
+  const shortcut = el('button', 'notion-shortcut');
+  shortcut.type = 'button';
+  shortcut.hidden = true;
+  shortcut.addEventListener('click', async () => {
+    shortcut.disabled = true;
+    try { await notionPushBacklog({ silent: false }); }
+    finally { refreshNotionShortcut(); }
+  });
+  body.append(shortcut);
   const placed = new Set();
   const addSection = (label) => {
     const nodes = sections[label];
@@ -9376,6 +9404,7 @@ async function notionPushBacklog({ silent = true } = {}) {
   const keys = notionUnsyncedKeys(todayKey());
   if (!keys.length) { if (!silent) flashToast('Notionに未反映の日はありません'); return true; }
   notionBacklogRunning = true;
+  if (ui.screen === 'settings') refreshNotionShortcut(keys);
   let ok = 0;
   try {
     for (const key of keys) {
@@ -9396,23 +9425,47 @@ function scheduleNotionPush() {
   notionPushTimer = setTimeout(() => notionPushBacklog({ silent: true }), 8000);
 }
 
+function refreshNotionShortcut(unsynced = notionReady() ? notionUnsyncedKeys(todayKey()) : []) {
+  const shortcut = $('.notion-shortcut');
+  if (shortcut) {
+    shortcut.hidden = !notionReady();
+    shortcut.disabled = notionBacklogRunning || !unsynced.length;
+    shortcut.textContent = notionBacklogRunning ? 'Notionに送信中…' : unsynced.length
+      ? `Notionに送る · 直近10日の未反映 ${unsynced.length}日分` : 'Notion · 直近10日は反映済み';
+  }
+}
+
 function renderNotionCard() {
   const wrap = $('#notion-body');
   if (!wrap) return;
+  const connection = el('details', 'notion-connection');
+  connection.open = !!wrap.querySelector('details[open]');
+  connection.append(el('summary', '', notionReady() ? '接続設定（設定済み）' : '接続設定'));
   wrap.textContent = '';
   const n = notionCfg();
   const field = (label, key, ph, type) => {
     const l = el('label', 'f-label', label);
     const inp = document.createElement('input');
     inp.type = type || 'text';
+    inp.autocomplete = 'off';
+    inp.id = 'notion-' + key;
+    l.htmlFor = inp.id;
     inp.value = n[key] || '';
     inp.placeholder = ph;
-    inp.addEventListener('change', () => { n[key] = inp.value.trim(); persistLocal(); if (ui.screen === 'settings') renderNotionCard(); });
-    wrap.append(l, inp);
+    inp.addEventListener('change', () => {
+      n[key] = inp.value.trim();
+      persistLocal();
+      connection.querySelector('summary').textContent = notionReady() ? '接続設定（設定済み）' : '接続設定';
+      btn.disabled = !notionReady();
+      allBtn.disabled = !notionReady() || notionBacklogRunning;
+      refreshNotionShortcut();
+    });
+    connection.append(l, inp);
   };
+  wrap.append(connection);
   field('Worker URL', 'url', 'https://xxx.workers.dev');
   field('合言葉（Workerに設定した TC_SHARED_SECRET）', 'secret', '長めの文字列', 'password');
-  field('NotionデータベースID', 'dbId', '32桁の英数字');
+  field('NotionデータベースID', 'dbId', '32桁の英数字', 'password');
 
   const tg = el('label', 'sync-toggle');
   const cb = document.createElement('input');
@@ -9449,9 +9502,10 @@ function renderNotionCard() {
   wrap.append(btn);
 
   const unsynced = notionReady() ? notionUnsyncedKeys(todayKey()) : [];
+  refreshNotionShortcut(unsynced);
   const allBtn = el('button', 'cta ghost', unsynced.length ? `直近10日間の未反映${unsynced.length}日分を送る` : '直近10日間の未反映を確認');
   allBtn.type = 'button';
-  allBtn.disabled = !notionReady();
+  allBtn.disabled = !notionReady() || notionBacklogRunning;
   allBtn.addEventListener('click', () => notionPushBacklog({ silent: false }));
   wrap.append(allBtn);
   wrap.append(el('p', 'hint', '対象は今日を含む10日間。あのね。ノートはNotionの「日記」に入ります。'));

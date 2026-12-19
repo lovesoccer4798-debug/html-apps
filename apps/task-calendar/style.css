@@ -3490,3 +3490,16 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .record-highlight blockquote { margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--tc-line); line-height: 1.8; overflow-wrap: anywhere; white-space: pre-wrap; }
 .record-source { background: transparent; color: var(--tc-ink2); text-decoration: underline; border: 0; padding: 12px 0 0; min-height: 44px; text-align: left; overflow-wrap: anywhere; }
 .daylog-preview a { color: var(--tc-accent); text-decoration: underline; overflow-wrap: anywhere; }
+
+.notion-day-send {
+  display: block; margin: 12px auto 0; min-height: 44px; padding: 8px 16px;
+  background: var(--tc-surface); border: 1px solid var(--tc-line);
+  font-size: 13px; border-radius: var(--tc-r-pill); color: var(--tc-ink);
+}
+.notion-connection summary { cursor: pointer; font-size: 14px; font-weight: 600; padding: 10px 0; }
+.notion-shortcut {
+  display: block; width: 100%; padding: 12px; margin-bottom: 16px;
+  color: var(--tc-ink); background: var(--tc-surface); border: 1px solid var(--tc-line);
+  border-radius: var(--tc-r-card); font-size: 14px; font-weight: 600;
+}
+.notion-shortcut:disabled { color: var(--tc-ink2); font-weight: 400; }
