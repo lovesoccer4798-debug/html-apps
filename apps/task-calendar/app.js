@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v115';
+const APP_VERSION = 'v116';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -696,6 +696,7 @@ function applyStyle() { // スタイル変更（まる/カクカク/くっきり
 }
 // 配色テーマ（着せ替え）。未指定＝デフォルト（今のデザイン）。トークンの値だけ差し替える
 const PALETTES = [
+  { id: 'waterglass', name: '水彩ガラス', sub: 'アクセントに連動', glass: true, bg: 'linear-gradient(135deg, #eefaff, var(--tc-accent), #f1dcff)', surface: '#ffffff94', accent: 'var(--tc-accent)', line: '#ffffff99' },
   { id: 'polar', name: '極光', sub: 'Polar Veil', glass: true, bg: 'linear-gradient(120deg, #39ddff, #957aff, #ff79cc)', surface: '#ffffffad', accent: '#5140ad', line: '#b1b6da' },
   { id: 'pearl', name: '桃のしずく', sub: 'Peach Pearl', glass: true, bg: 'linear-gradient(120deg, #ffa47a, #ff83ac, #c6a2ff)', surface: '#ffffffad', accent: '#a32c59', line: '#e4b6c5' },
   { id: 'tidal', name: '潮騒', sub: 'Tidal Echo', glass: true, bg: 'linear-gradient(120deg, #4ebaff, #15eaca, #c4ffe0)', surface: '#ffffffad', accent: '#006666', line: '#99c8c9' },
@@ -757,6 +758,8 @@ function applyPalette() {
   const p = db.settings.palette;
   const palette = PALETTES.find(item => item.id === (p || ''));
   document.documentElement.toggleAttribute('data-glass', !!palette?.glass);
+  const nav = db.settings.navStyle;
+  document.documentElement.dataset.nav = ['glass','formal','line'].includes(nav) ? nav : palette?.glass ? 'glass' : 'formal';
   document.documentElement.toggleAttribute('data-photo', ['collage', 'gallery', 'aquarium', 'woodland', 'cosmos'].includes(p));
   document.documentElement.style.setProperty('--design-tint', palette?.accent || ACCENTS.green.light);
   syncToggleAnimals();
@@ -847,6 +850,7 @@ let openSwipeEl = null;
 function closeOpenSwipe() {
   if (!openSwipeEl) return;
   openSwipeEl.querySelector('.swipe-content').style.transform = '';
+  openSwipeEl.style.removeProperty('--swipe-reveal');
   openSwipeEl = null;
 }
 function makeSwipe(item, { onEdit, onDelete }) {
@@ -890,8 +894,10 @@ function makeSwipe(item, { onEdit, onDelete }) {
       horizontal = true;
       content.setPointerCapture(e.pointerId);
       content.style.transition = 'none';
+      actions.style.transition = 'none';
     }
     const x = Math.min(0, Math.max(-SWIPE_OPEN_PX - 24, base + dx));
+    wrap.style.setProperty('--swipe-reveal', -x + 'px');
     content.style.transform = `translateX(${x}px)`;
   });
   const finish = (e) => {
@@ -901,6 +907,8 @@ function makeSwipe(item, { onEdit, onDelete }) {
     content.style.transition = '';
     const dx = e.clientX - startX;
     const open = base + dx < -SWIPE_OPEN_PX / 2;
+    actions.style.transition = '';
+    wrap.style.setProperty('--swipe-reveal', open ? SWIPE_OPEN_PX + 'px' : '0px');
     content.style.transform = open ? `translateX(${-SWIPE_OPEN_PX}px)` : '';
     openSwipeEl = open ? wrap : (openSwipeEl === wrap ? null : openSwipeEl);
     content.dataset.suppressClick = '1'; // スワイプ直後の誤タップを防ぐ

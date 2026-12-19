@@ -183,16 +183,20 @@
 #a-memo { width: 100%; min-height: 96px; resize: vertical; padding: 12px; font: inherit; color: var(--tc-ink); background: var(--tc-bg); border: 1px solid var(--tc-line); border-radius: 6px; }
 
 /* Protect text locally instead of washing out the whole photograph. */
-:root:is([data-palette="collage"], [data-palette="gallery"], [data-palette="aquarium"], [data-palette="woodland"], [data-palette="cosmos"]) .app {
-  background: color-mix(in srgb, var(--tc-bg) 16%, transparent);
+:root[data-photo] .app { background: color-mix(in srgb, var(--tc-bg) 18%, transparent); }
+:root[data-photo] .screen > .appbar {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--tc-bg) 94%, transparent), color-mix(in srgb, var(--tc-bg) 48%, transparent));
+  border: 0;
 }
-:root:is([data-palette="collage"], [data-palette="gallery"], [data-palette="aquarium"], [data-palette="woodland"], [data-palette="cosmos"]) #scr-cal .appbar {
-  background: color-mix(in srgb, var(--tc-surface) 94%, transparent);
+:root[data-photo] .screen :is(.section-label,.settings-cat,.preview-head,.empty,.mo-head) {
+  background: transparent; color: var(--tc-ink); text-shadow: var(--photo-halo);
+  border: 0; font-weight: 700;
 }
-:root:is([data-palette="collage"], [data-palette="gallery"], [data-palette="aquarium"], [data-palette="woodland"], [data-palette="cosmos"]) :is(.section-label, .settings-cat, .preview-head, .empty) {
-  background: var(--tc-surface); color: var(--tc-ink); box-decoration-break: clone; -webkit-box-decoration-break: clone;
+:root[data-photo] .screen :is(.preview-head,.settings-cat) { padding: 6px 3px; }
+:root[data-photo] .screen :is(.acc,.sleep-card,.item,.daylog-card) {
+  background: color-mix(in srgb, var(--tc-surface) 83%, transparent);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
 }
-:root:is([data-palette="collage"], [data-palette="gallery"], [data-palette="aquarium"], [data-palette="woodland"], [data-palette="cosmos"]) :is(.empty, .preview-head, .settings-cat) { padding: 10px; }
 
 :root[data-palette="polar"] {
   --palette-bg-light: #e9edff;
@@ -309,7 +313,7 @@
   background: var(--gl-art), var(--gl-haze); opacity: .26;
 }
 :root[data-glass] .app { background: transparent; }
-:root[data-glass] :is(.appbar, .bottomnav, .seg) {
+:root[data-glass] :is(.appbar, .seg) {
   background: linear-gradient(var(--gl-pane), var(--gl-pane)), var(--gl-haze);
   -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
   box-shadow: inset 0 1px 0 #ffffff65, 0 5px 22px #10152c14;
@@ -329,23 +333,27 @@
 :root[data-glass] .seg button[aria-selected="true"] {
   box-shadow: inset 0 0 0 1px var(--tc-accent-line), 0 2px 7px #10152c22;
 }
-:root[data-glass] .bottomnav button.is-active { color: var(--tc-ink); }
+:root[data-nav="glass"] .bottomnav button.is-active { color: var(--tc-ink); }
 @media (max-width: 919px) {
-  :root[data-glass] .bottomnav {
+  :root[data-nav="glass"] .bottomnav {
+    --nav-color: var(--gl-b, var(--tc-accent));
+    --nav-pane: color-mix(in srgb, var(--tc-surface) 76%, transparent);
+    background: linear-gradient(115deg, color-mix(in srgb, var(--gl-a, var(--tc-accent)) 14%, transparent), transparent 48%, color-mix(in srgb, var(--gl-c, var(--tc-accent)) 19%, transparent)), var(--nav-pane);
+    -webkit-backdrop-filter: blur(18px) saturate(145%); backdrop-filter: blur(18px) saturate(145%);
     border: 1px solid var(--tc-line); border-bottom: 0; border-radius: 26px 26px 0 0;
     box-shadow: inset 0 1px #ffffff80, 0 -6px 24px #15103218;
   }
-  :root[data-glass] .bottomnav button { position: relative; isolation: isolate; }
-  :root[data-glass] .bottomnav button.is-active::before {
-    content: ''; position: absolute; z-index: -1; top: -10px;
-    width: min(43px, 100%); aspect-ratio: 1; border-radius: 50%;
+  :root[data-nav="glass"] .bottomnav button { position: relative; isolation: isolate; padding-top: 5px; }
+  :root[data-nav="glass"] .bottomnav button.is-active::before {
+    content: ''; position: absolute; z-index: -1; top: 18px; left: 50%; transform: translate(-50%, -50%);
+    width: min(39px, 100%); aspect-ratio: 1; border-radius: 50%;
     background: radial-gradient(ellipse at 32% 9%, #fff, transparent 23%),
-      radial-gradient(circle, var(--tc-surface) 26%, var(--gl-pane) 52%, transparent 71%), var(--gl-edge);
+      radial-gradient(circle, var(--tc-surface) 26%, var(--nav-pane) 52%, transparent 71%), var(--gl-edge, linear-gradient(145deg, white, var(--tc-accent), var(--tc-surface)));
     box-shadow: inset 0 0 0 1px #ffffffa1, inset 0 -2px 4px #ffffff82, 0 3px 9px #11143238,
-      0 0 12px color-mix(in srgb, var(--gl-b) 46%, transparent);
+      0 0 12px color-mix(in srgb, var(--nav-color) 46%, transparent);
   }
-  :root[data-glass] .bottomnav button.is-active .icon { background: none; transform: translateY(-2px); }
-  :root[data-glass] .bottomnav button span { margin-top: 3px; }
+  :root[data-nav="glass"] .bottomnav button.is-active .icon { background: none; transform: none; }
+  :root[data-nav="glass"] .bottomnav button span { margin-top: 6px; }
 }
 body .eclipse-toggle {
   background: linear-gradient(#87c5ff, #ffe1bc 68%, #c996a6);
@@ -412,7 +420,7 @@ body .eclipse-toggle:is([data-animal="squirrel"],[data-animal="sheep"],[data-ani
 }
 
 /* Keep the photo continuous behind the timeline and the transparent month view. */
-:root[data-photo] #scr-cal {
+:root[data-photo] {
   --photo-halo: 0 1px 1px var(--tc-surface), 0 -1px 1px var(--tc-surface), 1px 0 1px var(--tc-surface), -1px 0 1px var(--tc-surface);
 }
 :root[data-photo] #scr-cal :is(.tl-time > span, .tl-gap, .mo-head.timetree, .timetree .dnum, .timetree .mo-chip-more) {
@@ -435,4 +443,59 @@ body .eclipse-toggle:is([data-animal="squirrel"],[data-animal="sheep"],[data-ani
 }
 :root[data-photo] #scr-cal .mo-grid.timetree .mo-cell.is-today .dnum {
   background: var(--tc-accent); color: var(--tc-accent-ink); text-shadow: none;
+}
+
+/* Tint the glass and the light behind it with the user's accent. */
+:root[data-palette="waterglass"] {
+  --palette-bg-light: #edf5fb; --palette-bg-dark: #0d1627;
+  --palette-surface-light: #ffffff; --palette-surface-dark: #172036;
+  --palette-ink-light: #18253a; --palette-ink-dark: #f5f9ff;
+  --palette-muted-light: #42536c; --palette-muted-dark: #cbd8ed;
+  --palette-line-light: #b2c4d7; --palette-line-dark: #51617a;
+  --palette-accent-light: #246c86; --palette-accent-dark: #82e1ed;
+  --gl-a: color-mix(in srgb, var(--tc-accent) 64%, #85f7ea);
+  --gl-b: var(--tc-accent);
+  --gl-c: color-mix(in srgb, var(--tc-accent) 62%, #ab96ff);
+  --gl-art: radial-gradient(ellipse 85% 38% at 8% 32%, var(--gl-a), transparent 78%),
+    radial-gradient(ellipse 80% 48% at 102% 65%, var(--gl-c), transparent 82%),
+    linear-gradient(149deg, transparent 30%, #fff4 45%, transparent 46% 60%, var(--gl-b) 120%);
+  --frost: linear-gradient(125deg, #fff3, transparent 45%, color-mix(in srgb, var(--tc-accent) 13%, transparent)),
+    color-mix(in srgb, var(--tc-surface) 62%, transparent);
+}
+:root[data-palette="waterglass"] body::before { opacity: .61; }
+:root[data-palette="waterglass"] body :is(.item,.sleep-card,.daylog-card,.acc,.body > .card,.goal-line,.preview-head,.sample-event,.mo-grid:not(.timetree) .mo-cell:not(.is-selected,.is-today)) {
+  background: var(--frost);
+  box-shadow: inset 0 1px 1px #ffffff87, inset 0 -1px 1px #ffffff35, 0 5px 16px #0b204310;
+}
+:root[data-palette="waterglass"] :is(.item,.sleep-card,.daylog-card,.acc,.body > .card,.goal-line,.sample-event) {
+  -webkit-backdrop-filter: blur(16px) saturate(135%); backdrop-filter: blur(16px) saturate(135%);
+}
+:root[data-palette="waterglass"] #wardrobe { background: var(--gl-haze), var(--tc-bg); background-blend-mode: soft-light; }
+:root[data-palette="waterglass"] .preview-head { border-radius: var(--tc-r-card); padding: 10px; }
+
+#nav-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#nav-options button {
+  display: grid; justify-items: center; gap: 10px; padding: 16px 4px; font-size: 13px;
+  background: var(--tc-surface); border-radius: var(--tc-r-card); border: 1px solid var(--tc-line);
+}
+#nav-options button[aria-pressed=true] { outline: 2px solid var(--tc-accent); outline-offset: -2px; font-weight: 700; }
+.nav-sample { display: grid; place-items: center; position: relative; height: 40px; width: 54px; color: var(--tc-accent); }
+[data-nav-choice="formal"] .nav-sample,
+:root:not([data-glass]) [data-nav-choice="auto"] .nav-sample { background: var(--tc-accent-soft); border-radius: var(--tc-r-pill); }
+[data-nav-choice="glass"] .nav-sample, :root[data-glass] [data-nav-choice="auto"] .nav-sample {
+  width: 40px; border-radius: 50%; color: var(--tc-ink);
+  background: radial-gradient(ellipse at 32% 9%, white, transparent 25%), radial-gradient(circle, var(--tc-surface) 30%, transparent 75%), var(--gl-edge, var(--tc-accent));
+  box-shadow: inset 0 1px 2px #fff9, 0 3px 9px #11143230;
+}
+[data-nav-choice="line"] .nav-sample::after, :root[data-nav="line"] .bottomnav button.is-active::after {
+  content: ''; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+  height: 3px; width: 22px; border-radius: 3px; background: var(--tc-accent);
+}
+:root[data-nav="line"] .bottomnav button.is-active { position: relative; }
+:root[data-nav="line"] #bottomnav button.is-active .icon { background: transparent; }
+
+/* Reveal only the part uncovered by the swipe, even through a translucent card. */
+:root:is([data-photo],[data-palette="waterglass"]) .swipe-actions {
+  clip-path: inset(0 0 0 calc(100% - var(--swipe-reveal, 0px)));
+  transition: clip-path .22s cubic-bezier(.22,1,.36,1);
 }
