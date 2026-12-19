@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v113';
+const APP_VERSION = 'v114';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -754,6 +754,7 @@ function applyPalette() {
   const p = db.settings.palette;
   const palette = PALETTES.find(item => item.id === (p || ''));
   document.documentElement.toggleAttribute('data-glass', !!palette?.glass);
+  document.documentElement.toggleAttribute('data-photo', ['collage', 'gallery', 'aquarium', 'woodland', 'cosmos'].includes(p));
   document.documentElement.style.setProperty('--design-tint', palette?.accent || ACCENTS.green.light);
   syncToggleAnimals();
   if (!p || p === 'default') delete document.documentElement.dataset.palette;
@@ -1480,6 +1481,12 @@ window.addEventListener('resize', updateCalStickH);
 /* ----- 時間割（Googleカレンダー風・日×時間のグリッド。既存の日・週ビューとは別口の追加ビュー） ----- */
 
 const TG_HOUR_H = 48; // 1時間の高さ(px)
+// Pointer coordinates include CSS zoom. Convert to the grid's logical 24-hour scale.
+function gridY(col, clientY) {
+  const rect = col.getBoundingClientRect();
+  return (clientY - rect.top) * (24 * TG_HOUR_H) / rect.height;
+}
+
 let tgPrevScrollY = 0; // 再描画前のスクロール位置（時間割で日付を送っても時間帯を保つ）
 
 function gridStart() {
@@ -1689,9 +1696,9 @@ function renderGrid(body) {
     // Scheduling taps add candidates; tapping an existing candidate removes it.
     col.addEventListener('click', (e) => {
       if (e.target.closest('.tg-item') || e.target.closest('.tg-draft') || e.target.closest('.tg-sched')) return;
-      const rect = col.getBoundingClientRect();
-      if (ui.schedMode) { schedAddSlot(key, e.clientY - rect.top); return; }
-      tgAddDraft(col, key, e.clientY - rect.top);
+      const y = gridY(col, e.clientY);
+      if (ui.schedMode) { schedAddSlot(key, y); return; }
+      tgAddDraft(col, key, y);
     });
     // スケジュール候補の表示
     for (const s of ui.schedSlots.filter((x) => x.key === key)) {
@@ -2492,9 +2499,8 @@ function tgAddDraft(col, key, y) {
       e.preventDefault();
       e.stopPropagation();
       handle.setPointerCapture(e.pointerId);
-      const rect = col.getBoundingClientRect();
       const move = (ev) => {
-        apply(Math.round((ev.clientY - rect.top) / (TG_HOUR_H / 4)) * 15);
+        apply(Math.round(gridY(col, ev.clientY) / (TG_HOUR_H / 4)) * 15);
         sync();
       };
       const up = () => {
@@ -2513,11 +2519,10 @@ function tgAddDraft(col, key, y) {
     e.preventDefault();
     e.stopPropagation();
     d.setPointerCapture(e.pointerId);
-    const rect = col.getBoundingClientRect();
     const dur = end - start;
-    const grab = (e.clientY - rect.top) - (start / 60) * TG_HOUR_H; // 枠内のどこを掴んだか
+    const grab = gridY(col, e.clientY) - (start / 60) * TG_HOUR_H; // 枠内のどこを掴んだか
     const move = (ev) => {
-      let ns = Math.round((ev.clientY - rect.top - grab) / (TG_HOUR_H / 4)) * 15;
+      let ns = Math.round((gridY(col, ev.clientY) - grab) / (TG_HOUR_H / 4)) * 15;
       ns = Math.max(0, Math.min(24 * 60 - dur, ns));
       start = ns;
       end = ns + dur;
@@ -2969,7 +2974,7 @@ function renderMonth(body) {
   }
   body.append(styleRow);
 
-  const head = el('div', 'mo-head');
+  const head = el('div', styleMode === 'timetree' ? 'mo-head timetree' : 'mo-head');
   ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'].forEach((w) => head.append(el('span', '', w)));
   body.append(head);
 

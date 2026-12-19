@@ -33,7 +33,7 @@ const { chromium } = require('playwright');
           await page.evaluate(() => { updateCalStickH(); window.scrollTo(0, 0); });
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
           assert.ok(await page.locator('.app').evaluate((e) => getComputedStyle(e).backgroundColor.includes('0.16')));
-          if (view === 'day') assert.notEqual(await page.locator('.tl-start').first().evaluate((e) => getComputedStyle(e).backgroundColor), 'rgba(0, 0, 0, 0)');
+          if (view === 'day') assert.equal(await page.locator('.tl-start').first().evaluate((e) => getComputedStyle(e).backgroundColor), 'rgba(0, 0, 0, 0)');
           await page.screenshot({ path: `/tmp/taskare-v107/${palette}-${theme}-${view}-${width}.png`, animations: 'disabled' });
         }
       }

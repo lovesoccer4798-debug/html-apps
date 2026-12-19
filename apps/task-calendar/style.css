@@ -3378,7 +3378,6 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
   background: repeating-linear-gradient(180deg, transparent 0 65px, var(--tc-line) 66px, transparent 67px);
   top: 44%; opacity: .22;
 }
-:root[data-palette="nightsea"] .date-title { font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; }
 :root[data-palette="nightsea"] .card { border-color: var(--tc-line); backdrop-filter: none; }
 
 /* Editorial: restrained print hierarchy and fine rules. */
