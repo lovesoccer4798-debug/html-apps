@@ -18,8 +18,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="tokens.css?v=108">
-<link rel="stylesheet" href="style.css?v=114">
+<link rel="stylesheet" href="tokens.css?v=115">
+<link rel="stylesheet" href="style.css?v=115">
 <link rel="stylesheet" href="expressive-themes.css?v=114">
 <link rel="stylesheet" href="booking.css?v=108">
 <link rel="stylesheet" href="buddy.css?v=110">
@@ -473,7 +473,8 @@
         <button type="button" data-type="event">予定</button>
       </div>
       <label class="f-label" for="f-title">タイトル</label>
-      <input type="text" id="f-title" maxlength="120" placeholder="例：朝のストレッチ">
+      <input type="text" id="f-title" maxlength="120" placeholder="例：朝のストレッチ" autocomplete="off">
+      <div id="title-suggestions" aria-live="polite"></div>
       <div class="f-row">
         <div class="f-col">
           <label class="f-label" for="f-date">日付</label>
@@ -528,6 +529,12 @@
           <input type="text" id="f-place" maxlength="60" placeholder="例：池袋 / いつものカフェ">
         </div>
       </div>
+      <div>
+        <label class="f-label">誰と（任意 — タップで選択。設定の「よく会う人」から追加できます）</label>
+        <div class="who-chips" id="f-who-chips"></div>
+        <input type="text" id="f-who" maxlength="120" placeholder="その他の人（「、」区切りで複数OK）">
+        <div class="who-chips who-suggest-box" id="f-who-suggest"></div>
+      </div>
       <div id="event-only-fields" hidden>
         <div class="f-row">
           <div class="f-col">
@@ -535,10 +542,6 @@
             <input type="date" id="f-date-end" class="mono">
           </div>
         </div>
-        <label class="f-label">誰と（任意 — タップで選択。設定の「よく会う人」から追加できます）</label>
-        <div class="who-chips" id="f-who-chips"></div>
-        <input type="text" id="f-who" maxlength="120" placeholder="その他の人（「、」区切りで複数OK）">
-        <div class="who-chips who-suggest-box" id="f-who-suggest"></div>
         <label class="f-label" for="f-meeting">会議リンク（任意・自分で貼る場合）</label>
         <input type="url" id="f-meeting" maxlength="500" placeholder="Zoom などのURL（Meetは上の自動発行が便利）" inputmode="url">
         <div class="who-chips" id="f-meeting-btns">
@@ -744,6 +747,7 @@
     <button type="button" class="sheet-close" id="detail-close" aria-label="閉じる"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     <button type="button" class="sheet-edit" id="detail-edit" aria-label="編集"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
     <h2 class="sheet-title" id="detail-title"></h2>
+    <button type="button" class="pill-btn" id="detail-copy" hidden>複数月にコピー</button>
     <div id="detail-body"></div>
   </div>
 </div>
@@ -921,13 +925,40 @@
   <button class="design-primary" id="quick-settings">デザイン・着せ替えへ</button>
 </dialog>
 
+<dialog id="copy-dialog" class="design-modal" aria-labelledby="copy-heading">
+  <div class="sample-line">
+    <h2 id="copy-heading">複数月にコピー</h2>
+    <button id="copy-close" aria-label="閉じる">×</button>
+  </div>
+  <p id="copy-source"></p>
+  <div class="sample-line">
+    <button id="copy-prev" aria-label="前の月">‹</button>
+    <strong id="copy-month" aria-live="polite"></strong>
+    <button id="copy-next" aria-label="次の月">›</button>
+  </div>
+  <div id="copy-days" class="copy-grid"></div>
+  <details id="copy-weekly">
+    <summary>曜日でまとめて選ぶ（今日以降）</summary>
+    <div class="copy-range">
+      <label>開始日<input id="copy-from" type="date"></label>
+      <label>終了日<input id="copy-to" type="date"></label>
+    </div>
+    <div id="copy-weekdays" class="copy-grid"></div>
+  </details>
+  <p class="hint" id="copy-target"></p>
+  <p class="hint" id="copy-status" role="status"></p>
+  <button class="design-primary" id="copy-apply" disabled>日付を選択</button>
+</dialog>
+
 <script src="firebase-config.js?v=110"></script>
 <script src="reminder-core.js?v=108"></script>
 <script src="reminder-client.js?v=108"></script>
 <script src="record-tools.js?v=108"></script>
 <script src="booking-client.js?v=109"></script>
 <script src="buddy.js?v=110"></script>
-<script src="app.js?v=114"></script>
+<script src="vendor/readings.js?v=115"></script>
+<script src="event-tools.js?v=115"></script>
+<script src="app.js?v=115"></script>
 <script src="wardrobe.js?v=113"></script>
 </body>
 </html>

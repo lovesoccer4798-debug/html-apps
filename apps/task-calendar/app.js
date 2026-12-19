@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v114';
+const APP_VERSION = 'v115';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -646,6 +646,7 @@ function updateThemeToggle() {
   if (!btn) return;
   const t = db.settings.theme || 'auto';
   const mode = effectiveDark() ? 'dark' : 'light';
+  document.documentElement.dataset.appearance = mode;
   btn.dataset.mode = mode;
   syncToggleAnimals();
   btn.setAttribute('aria-pressed', String(mode === 'dark'));
@@ -769,7 +770,7 @@ function applyPalette() {
    背景にグラデーションを敷くテーマは --tc-bg と上端の色が違うので、そのぶんだけ別に持つ。 */
 const PALETTE_TOP = {
   candy: { light: '#fdf4ff', dark: '#241d2e' },
-  aurora: { light: '#0b0f2b', dark: '#0b0f2b' },
+  aurora: { light: '#e6eaff', dark: '#0b0f2b' },
   skyglass: { light: '#dff4ff', dark: '#08172c' },
   nightsea: { light: '#eef0f3', dark: '#13151c' },
   botanical: { light: '#f4f0e4', dark: '#172116' },
@@ -3055,6 +3056,9 @@ function renderMonth(body) {
           chip.style.borderTopRightRadius = roundR ? '' : '0';
           chip.style.borderBottomRightRadius = roundR ? '' : '0';
         }
+        if (isTT && it.kind === 'event') {
+          chip.addEventListener('click', e => { e.stopPropagation(); openDetail(it); });
+        }
         cell.append(chip);
       }
       if (items.length > 4) cell.append(el('span', 'mo-chip-more', `+${items.length - 4}`));
@@ -3307,19 +3311,21 @@ function periodRangeLabel(period, offset = 0) {
   return offset === 0 ? '今年' : `${start.getFullYear()}年`;
 }
 
-function placeRecords() {
+function historyRecords(mode = 'place') {
+  const byPlace = mode === 'place';
   const records = [];
   const today = todayKey();
   function add(ref, kind, key) {
     const place = String(placeOn(ref, key) || '').trim();
-    if (!place || !key || key > today || !occursOn(ref, key)) return;
+    if ((byPlace && !place) || !key || key > today || !occursOn(ref, key)) return;
     records.push({ ref, kind, key, place, title: titleForKey(ref, key) });
   }
   for (const [kind, refs] of [['event', db.events], ['task', db.tasks]]) {
+    if (mode === 'title' && kind !== 'event') continue;
     for (const ref of refs) {
-      if ((!ref.place && !ref.placeDates) || isHiddenMirror(ref) || memHiddenHere(ref)) continue;
+      if ((byPlace && !ref.place && !ref.placeDates) || isHiddenMirror(ref) || memHiddenHere(ref)) continue;
       if (!ref.repeat) { add(ref, kind, ref.date); continue; }
-      if (!ref.place) {
+      if (byPlace && !ref.place) {
         for (const key of Object.keys(ref.placeDates)) add(ref, kind, key);
         continue;
       }
@@ -3334,15 +3340,16 @@ function placeRecords() {
   return records.sort((a, b) => b.key.localeCompare(a.key));
 }
 
-function buildPlaceHistory() {
-  const box = el('details', 'place-history card');
-  box.append(el('summary', '', '場所から振り返る'));
+function buildHistory(byTitle = false) {
+  const field = byTitle ? 'title' : 'place';
+  const box = el('details', byTitle ? 'title-history card' : 'place-history card');
+  box.append(el('summary', '', byTitle ? '予定から振り返る' : '場所から振り返る'));
   box.addEventListener('toggle', () => {
     if (!box.open || box.querySelector('input')) return;
-    const records = placeRecords();
+    const records = historyRecords(field);
     const search = el('input', 'place-query');
     search.type = 'search';
-    search.placeholder = '場所・店名で探す';
+    search.placeholder = byTitle ? '予定名で探す' : '場所・店名で探す';
     search.setAttribute('aria-label', search.placeholder);
     const results = el('div', 'place-results');
     const normalize = text => String(text || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -3369,7 +3376,7 @@ function buildPlaceHistory() {
       requestAnimationFrame(() => $('#scr-cal .tl .item.is-selected')?.scrollIntoView({block:'center'}));
     }
     function showEntries(label, entries) {
-      results.replaceChildren(action('‹ 場所一覧', showGroups, 'place-back'));
+      results.replaceChildren(action(byTitle ? '‹ 予定一覧' : '‹ 場所一覧', showGroups, 'place-back'));
       results.append(el('strong', 'place-total', label + '　' + counts(entries)));
       appendPage(entries, entry => {
         const { ref, kind, key, title, place } = entry;
@@ -3388,23 +3395,25 @@ function buildPlaceHistory() {
       results.replaceChildren();
       const query = normalize(search.value);
       const groups = new Map();
-      const matches = records.filter(row => normalize(row.place).includes(query) || normalize(row.title).includes(query));
+      const matches = records.filter(row => normalize(row.title).includes(query) || (!byTitle && normalize(row.place).includes(query)));
       for (const row of matches) {
-        const id = normalize(row.place);
+        const id = normalize(row[field]);
+        if (!id) continue;
         if (!groups.has(id)) groups.set(id, []);
         groups.get(id).push(row);
       }
-      if (!groups.size) results.append(el('p', 'hint', records.length ? '該当する場所はありません。' : '予定やタスクに場所を入れると、ここで振り返れます。'));
+      if (byTitle) for (const [id, rows] of groups) if (rows.length < 2) groups.delete(id);
+      if (!groups.size) results.append(el('p', 'hint', byTitle ? '同じ名前で2回以上の予定はありません。' : records.length ? '該当する場所はありません。' : '予定やタスクに場所を入れると、ここで振り返れます。'));
       const rows = [...groups.values()].sort((a,b) => b.length - a.length);
-      if (query && rows.length > 1) results.append(action('まとめて見る　' + counts(matches), () => showEntries(search.value.trim(), matches), 'place-more'));
+      if (!byTitle && query && rows.length > 1) results.append(action('まとめて見る　' + counts(matches), () => showEntries(search.value.trim(), matches), 'place-more'));
       appendPage(rows, entries => {
-        const name = entries[0].place;
+        const name = entries[0][field];
         const b = action('', () => showEntries(name, entries), 'place-group');
         b.append(el('strong', '', name), el('small', '', counts(entries) + '　›'));
         return b;
       });
     }
-    box.append(el('p', 'hint', '今日までの全期間 · 場所を登録した予定とタスク'), search, results);
+    box.append(el('p', 'hint', byTitle ? '今日までに同じ名前で2回以上ある予定' : '今日までの全期間 · 場所を登録した予定とタスク'), search, results);
     search.addEventListener('input', showGroups);
     showGroups();
     box.scrollIntoView({ block: 'nearest' });
@@ -3596,7 +3605,7 @@ function renderInsights() {
     }
     body.append(rCard);
   }
-  body.append(buildPlaceHistory());
+  body.append(buildHistory(), buildHistory(true));
 }
 
 /* ========== 人ごとの振り返り（プロフィール帳・思い出） ==========
@@ -5122,6 +5131,8 @@ function openDetail(it) {
   detailItem = it;
   $('#detail-title').textContent = it.title;
   const isGcal = it.kind === 'gcal';
+  $('#detail-copy').hidden = it.kind !== 'event';
+  $('#detail-copy').onclick = () => openEventCopy(it);
   $('#detail-edit').hidden = isGcal; // Googleの予定は編集不可
   const body = $('#detail-body');
   body.textContent = '';
@@ -5348,6 +5359,7 @@ function openSheet(mode, { item = null, dateKey = null, time = null, timeEnd = n
   ui.sheetPhotos = item ? (item.ref.photos || []).map((p) => ({ ...p })) : [];
   renderSheetPhotos();
   sheetEls.scrim.hidden = false;
+  resetTitleSuggestions();
   sheetEls.fTitle.focus();
 }
 /* 「誰と」チップ（設定の「よく会う人」から。選択中の名前を is-on で保持） */
@@ -5574,11 +5586,11 @@ $('#sheet-form').addEventListener('submit', (e) => {
     ui.justAddedId = `${ev.id}@${dateKey}`;
     if (pushGoogle && gcalCanWrite() && !repeat) syncTarget = { ev, key: dateKey, meet: autoMeet };
   } else if (repeat) {
-    const t = { id: newId('t'), title, place, time, timeEnd: time ? timeEnd : null, minutes, repeat, startDate: dateKey, doneDates: {}, exDates: [], memo, memoDates: {}, diary, diaryDates: {}, link: link || undefined, notePriv: notePriv !== 'open' ? notePriv : undefined, subs: subs.length ? subs : undefined, color, calendarId, hideMonth: hideMonth || undefined, pin: pinMonth || undefined, pinOrder: pinMonth ? Date.now() : undefined, by: (fbUser && fbUser.uid) || undefined, createdAt: Date.now() };
+    const t = { id: newId('t'), title, place, who: who.length ? who : null, time, timeEnd: time ? timeEnd : null, minutes, repeat, startDate: dateKey, doneDates: {}, exDates: [], memo, memoDates: {}, diary, diaryDates: {}, link: link || undefined, notePriv: notePriv !== 'open' ? notePriv : undefined, subs: subs.length ? subs : undefined, color, calendarId, hideMonth: hideMonth || undefined, pin: pinMonth || undefined, pinOrder: pinMonth ? Date.now() : undefined, by: (fbUser && fbUser.uid) || undefined, createdAt: Date.now() };
     db.tasks.push(t);
     ui.justAddedId = `${t.id}@${dateKey}`;
   } else {
-    const t = { id: newId('t'), title, place, date: dateKey, time, timeEnd: time ? timeEnd : null, minutes, done: false, doneAt: null, memo, diary, link: link || undefined, notePriv: notePriv !== 'open' ? notePriv : undefined, subs: subs.length ? subs : undefined, color, calendarId, hideMonth: hideMonth || undefined, pin: pinMonth || undefined, pinOrder: pinMonth ? Date.now() : undefined, pushGoogle: pushGoogle || undefined, by: (fbUser && fbUser.uid) || undefined, createdAt: Date.now() };
+    const t = { id: newId('t'), title, place, who: who.length ? who : null, date: dateKey, time, timeEnd: time ? timeEnd : null, minutes, done: false, doneAt: null, memo, diary, link: link || undefined, notePriv: notePriv !== 'open' ? notePriv : undefined, subs: subs.length ? subs : undefined, color, calendarId, hideMonth: hideMonth || undefined, pin: pinMonth || undefined, pinOrder: pinMonth ? Date.now() : undefined, pushGoogle: pushGoogle || undefined, by: (fbUser && fbUser.uid) || undefined, createdAt: Date.now() };
     db.tasks.push(t);
     ui.justAddedId = `${t.id}@${dateKey}`;
     if (pushGoogle && gcalCanWrite()) syncTarget = { ev: t, key: dateKey, meet: false };
@@ -5631,9 +5643,9 @@ function applyEdit(item, { title, dateKey, time, minutes, repeat, memo, diary, c
   r.color = color;
   r.calendarId = calendarId;
   if (canEditNotes(r)) setSubsFor(r, item.key, subs); // 繰り返しの詳細は「この日」だけに反映
+  r.who = who?.length ? who : null;
   if (item.kind === 'event') {
     r.place = place;
-    r.who = who && who.length ? who : null;
     r.meetUrl = meetUrl;
     if (!repeat && endDate && endDate > dateKey) r.endDate = endDate; else delete r.endDate; // 複数日予定の終了日
   }

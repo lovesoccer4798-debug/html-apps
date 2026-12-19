@@ -5,7 +5,8 @@
 > 詳細は書かない — このファイルは薄い索引に保ち、詳細は各タスクファイルの作業ログに書く。
 
 - **最終更新**: 2026-12-19
-- **TaskARE v114**: 画像5配色・年月フォント・日程調整の座標を修正。Notion手動送信2か所、[場所から振り返る](../apps/task-calendar/specs/task-calendar-places.md)を追加。Chromeで確認済み。[PR #97](https://github.com/lovesoccer4798-debug/html-apps/pull/97)作成済み、未マージ。iPhone実機と実Notion送信は未確認。
+- **TaskARE v115**: [予定の再利用](../apps/task-calendar/specs/task-calendar-repeat.md)、全配色の週線、昼夜固定3種の修正と星の追加を実装。[PR #98](https://github.com/lovesoccer4798-debug/html-apps/pull/98)作成済み、未マージ。Chrome検証済み。次はiPhoneの変換中入力と日付指定を実機確認。
+- **TaskARE v114**: 画像5配色・年月フォント・日程調整の座標を修正。Notion手動送信2か所、[場所から振り返る](../apps/task-calendar/specs/task-calendar-places.md)を追加。Chromeで確認済み。[PR #97](https://github.com/lovesoccer4798-debug/html-apps/pull/97)マージ済み。iPhone実機と実Notion送信は未確認。
 - **TaskARE v113**: [着せ替え](../apps/task-calendar/specs/task-calendar-design-styles.md)実装済み。専用画面・6分類・7スイッチ・3スタイル・お気に入り5件。Chromeで162通り、長押し、OS追従、オフラインを検証。[PR #96](https://github.com/lovesoccer4798-debug/html-apps/pull/96)マージ済み。iPhone実機は未確認。
 - **TaskARE v112**: すりガラスの昼夜切替に動物4種の選択設定を追加。トイプードルはグレー。Chromeで昼夜・保存・既存テーマ復帰を確認。[PR #95](https://github.com/lovesoccer4798-debug/html-apps/pull/95)マージ済み。iPhone実機は未確認。
 - **TaskARE v111**: [すりガラス5種](../apps/task-calendar/specs/task-calendar-design-styles.md)を作業ブランチで実装。Chromeで45通りと保存・切替を確認。PR #95マージ済み。
