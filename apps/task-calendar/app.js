@@ -403,6 +403,7 @@ function occursOn(t, key) {
 function taskDoneOn(t, key) { return t.repeat ? Boolean((t.doneDates || {})[key]) : Boolean(t.done); }
 function taskDoneAt(t, key) { return t.repeat ? (t.doneDates || {})[key] || null : t.doneAt; }
 // 時刻は「日ごと（timeDates）＞マスタ（time）」。繰り返しは日別に独立、単発はそのまま
+function placeOn(r, key) { return (r.repeat ? r.placeDates?.[key] : null) ?? r.place ?? ''; }
 function timeOn(r, key) { return (r.repeat ? (r.timeDates || {})[key] : null) ?? r.time ?? ''; }
 function timeEndOn(r, key) { return (r.repeat ? (r.timeEndDates || {})[key] : null) ?? r.timeEnd ?? null; }
 function minutesOn(r, key) { return (r.repeat ? (r.minutesDates || {})[key] : null) ?? r.minutes ?? null; } // タイマー時間も日別に独立可
@@ -430,6 +431,7 @@ function toggleFilter(id) {
   else if (f.includes(id)) f = f.filter((x) => x !== id);
   else f = [...f, id];
   if (Array.isArray(f) && (f.length === 0 || all.every((x) => f.includes(x)))) f = 'all'; // 全解除は「すべて」へ復帰（真っ白防止）
+  ui.selectedItemId = null;
   db.settings.calendarFilter = f;
   save();
   renderAll();
@@ -1051,7 +1053,8 @@ function buildItemCard(it, { compact = false, showTime = false } = {}) {
   }
   const memo = memoFor(it);
   if (memo && !compact) main.append(el('span', 'item-memo', memo));
-  if (it.kind === 'event' && !compact && (it.ref.place || (it.time && it.timeEnd))) {
+  const place = placeOn(it.ref, it.key);
+  if (!compact && (it.kind === 'event' || it.kind === 'task') && (place || (it.kind === 'event' && it.time && it.timeEnd))) {
     const meta = el('span', 'item-meta'); // 時間・どこで（誰とは右側の人タグで表示）
     if (it.time && it.timeEnd) {
       const tm = el('span', 'meta-bit mono');
@@ -1059,10 +1062,10 @@ function buildItemCard(it, { compact = false, showTime = false } = {}) {
       tm.append(` ${it.time}〜${it.timeEnd}`);
       meta.append(tm);
     }
-    if (it.ref.place) {
+    if (place) {
       const pl = el('span', 'meta-bit');
       pl.innerHTML = ICONS.mapPin;
-      pl.append(` ${it.ref.place}`);
+      pl.append(` ${place}`);
       meta.append(pl);
     }
     main.append(meta);
@@ -2604,7 +2607,7 @@ function renderDay(body) {
 
   if (!sectionHidden('sleep')) body.append(buildSleepCard(key));
 
-  const items = itemsFor(key).filter(passFilter);
+  const items = itemsFor(key).filter(it => passFilter(it) || it.id === ui.selectedItemId);
   const stats = tasksStatsFor(key);
   if (stats.total > 0 && stats.done === stats.total) {
     const cel = el('div', 'celebrate');
@@ -2765,7 +2768,7 @@ function pkgItemsFromDay(key) {
     timeEnd: it.timeEnd || '',
     minutes: it.minutes || null,
     color: (it.ref && it.ref.color) || null,
-    place: (it.ref && it.ref.place) || '',
+    place: placeOn(it.ref, key),
     who: (it.ref && it.ref.who) ? [...it.ref.who] : [],
   }));
 }
@@ -2777,7 +2780,7 @@ function applyPackage(pkg, key) {
     if (p.kind === 'event') {
       db.events.push({ id: newId('e'), title: p.title, date: key, time: p.time || '', timeEnd: p.timeEnd || null, who: p.who || [], place: p.place || '', color: p.color || null, calendarId: 'c-default', createdAt: Date.now() });
     } else {
-      db.tasks.push({ id: newId('t'), title: p.title, date: key, time: p.time || '', timeEnd: p.timeEnd || null, minutes: p.minutes || null, color: p.color || null, calendarId: 'c-default', done: false, createdAt: Date.now() });
+      db.tasks.push({ id: newId('t'), title: p.title, place: p.place || '', date: key, time: p.time || '', timeEnd: p.timeEnd || null, minutes: p.minutes || null, color: p.color || null, calendarId: 'c-default', done: false, createdAt: Date.now() });
     }
     n += 1;
   }
@@ -3304,6 +3307,111 @@ function periodRangeLabel(period, offset = 0) {
   return offset === 0 ? '今年' : `${start.getFullYear()}年`;
 }
 
+function placeRecords() {
+  const records = [];
+  const today = todayKey();
+  function add(ref, kind, key) {
+    const place = String(placeOn(ref, key) || '').trim();
+    if (!place || !key || key > today || !occursOn(ref, key)) return;
+    records.push({ ref, kind, key, place, title: titleForKey(ref, key) });
+  }
+  for (const [kind, refs] of [['event', db.events], ['task', db.tasks]]) {
+    for (const ref of refs) {
+      if ((!ref.place && !ref.placeDates) || isHiddenMirror(ref) || memHiddenHere(ref)) continue;
+      if (!ref.repeat) { add(ref, kind, ref.date); continue; }
+      if (!ref.place) {
+        for (const key of Object.keys(ref.placeDates)) add(ref, kind, key);
+        continue;
+      }
+      const routine = ref.routineId && db.routines.find(r => r.id === ref.routineId);
+      const start = routine?.periodStart || ref.startDate;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) continue;
+      const end = [today, ref.repeatEnd, routine?.periodEnd, routine?.pausedFrom].filter(Boolean).sort()[0];
+      const last = fromKey(end);
+      for (let day = fromKey(start); day <= last; day = addDays(day, 1)) add(ref, kind, toKey(day));
+    }
+  }
+  return records.sort((a, b) => b.key.localeCompare(a.key));
+}
+
+function buildPlaceHistory() {
+  const box = el('details', 'place-history card');
+  box.append(el('summary', '', '場所から振り返る'));
+  box.addEventListener('toggle', () => {
+    if (!box.open || box.querySelector('input')) return;
+    const records = placeRecords();
+    const search = el('input', 'place-query');
+    search.type = 'search';
+    search.placeholder = '場所・店名で探す';
+    search.setAttribute('aria-label', search.placeholder);
+    const results = el('div', 'place-results');
+    const normalize = text => String(text || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+    const counts = rows => new Set(rows.map(r => r.key)).size + '日・' + rows.length + '件';
+    function action(label, run, cls) {
+      const b = el('button', cls, label);
+      b.type = 'button';
+      b.addEventListener('click', run);
+      return b;
+    }
+    function appendPage(rows, build, start = 0) {
+      const next = start + 8;
+      for (const row of rows.slice(start, next)) results.append(build(row));
+      if (rows.length > next) {
+        const more = action('さらに表示', () => { more.remove(); appendPage(rows, build, next); }, 'place-more');
+        results.append(more);
+      }
+    }
+    function jump(entry) {
+      ui.cursor = fromKey(entry.key);
+      ui.view = 'day';
+      ui.selectedItemId = entry.ref.id + '@' + entry.key;
+      setScreen('cal');
+      requestAnimationFrame(() => $('#scr-cal .tl .item.is-selected')?.scrollIntoView({block:'center'}));
+    }
+    function showEntries(label, entries) {
+      results.replaceChildren(action('‹ 場所一覧', showGroups, 'place-back'));
+      results.append(el('strong', 'place-total', label + '　' + counts(entries)));
+      appendPage(entries, entry => {
+        const { ref, kind, key, title, place } = entry;
+        const b = action('', () => jump(entry), 'place-entry');
+        const state = kind === 'event' ? '予定' : taskDoneOn(ref, key) ? '完了タスク' : '未完了タスク';
+        const who = (ref.who || []).join('、');
+        b.append(el('small', '', key.replaceAll('-', '/') + '　' + state), el('strong', '', title));
+        const caption = [normalize(place) !== normalize(label) ? place : '', who].filter(Boolean);
+        if (caption.length) b.append(el('span', '', caption.join(' · ')));
+        return b;
+      });
+      search.blur();
+      box.scrollIntoView({block:'start'});
+    }
+    function showGroups() {
+      results.replaceChildren();
+      const query = normalize(search.value);
+      const groups = new Map();
+      const matches = records.filter(row => normalize(row.place).includes(query) || normalize(row.title).includes(query));
+      for (const row of matches) {
+        const id = normalize(row.place);
+        if (!groups.has(id)) groups.set(id, []);
+        groups.get(id).push(row);
+      }
+      if (!groups.size) results.append(el('p', 'hint', records.length ? '該当する場所はありません。' : '予定やタスクに場所を入れると、ここで振り返れます。'));
+      const rows = [...groups.values()].sort((a,b) => b.length - a.length);
+      if (query && rows.length > 1) results.append(action('まとめて見る　' + counts(matches), () => showEntries(search.value.trim(), matches), 'place-more'));
+      appendPage(rows, entries => {
+        const name = entries[0].place;
+        const b = action('', () => showEntries(name, entries), 'place-group');
+        b.append(el('strong', '', name), el('small', '', counts(entries) + '　›'));
+        return b;
+      });
+    }
+    box.append(el('p', 'hint', '今日までの全期間 · 場所を登録した予定とタスク'), search, results);
+    search.addEventListener('input', showGroups);
+    showGroups();
+    box.scrollIntoView({ block: 'nearest' });
+  });
+  return box;
+}
+
 function renderInsights() {
   const body = $('#insights-body');
   body.textContent = '';
@@ -3488,6 +3596,7 @@ function renderInsights() {
     }
     body.append(rCard);
   }
+  body.append(buildPlaceHistory());
 }
 
 /* ========== 人ごとの振り返り（プロフィール帳・思い出） ==========
@@ -5032,7 +5141,7 @@ function openDetail(it) {
   row('種類', isGcal ? 'Googleカレンダー' : it.kind === 'event' ? '予定' : 'タスク');
   if (!isGcal) {
     if ((it.ref.who || []).length) row('誰と', it.ref.who.join('、'));
-    row('場所', it.ref.place);
+    row('場所', placeOn(it.ref, it.key));
     const cal = db.calendars.find((c) => c.id === it.ref.calendarId);
     if (cal && cal.id !== 'c-default') row('カレンダー', cal.name);
     const dtSubs = subsFor(it.ref, it.key);
@@ -5082,7 +5191,7 @@ function openDetail(it) {
     const diary = diaryFor(it);
     if (diary) { const r = el('div', 'dt-block'); r.append(el('span', 'dt-key', '日記')); r.append(el('p', 'dt-text', diary)); body.append(r); }
   } else if (it.ref.place) {
-    row('場所', it.ref.place);
+    row('場所', placeOn(it.ref, it.key));
   }
   // リンク（YouTube等）→ タップでその場から開く。繰り返しはその日の実効リンク
   const link = !isGcal ? linkForKey(it.ref, it.key) : null;
@@ -5177,7 +5286,7 @@ function openSheet(mode, { item = null, dateKey = null, time = null, timeEnd = n
     sheetEls.repeatHint.hidden = !r.repeat;
     $('#f-time-end').value = timeEndOn(r, item.key) || '';
     $('#f-date-end').value = r.endDate || '';
-    $('#f-place').value = r.place || '';
+    $('#f-place').value = placeOn(r, item.key);
     $('#f-meeting').value = r.meetUrl || '';
     setOpt('#opt-push', Boolean(r.pushGoogle || r.gcalId));
     setOpt('#opt-meet', false);
@@ -5465,11 +5574,11 @@ $('#sheet-form').addEventListener('submit', (e) => {
     ui.justAddedId = `${ev.id}@${dateKey}`;
     if (pushGoogle && gcalCanWrite() && !repeat) syncTarget = { ev, key: dateKey, meet: autoMeet };
   } else if (repeat) {
-    const t = { id: newId('t'), title, time, timeEnd: time ? timeEnd : null, minutes, repeat, startDate: dateKey, doneDates: {}, exDates: [], memo, memoDates: {}, diary, diaryDates: {}, link: link || undefined, notePriv: notePriv !== 'open' ? notePriv : undefined, subs: subs.length ? subs : undefined, color, calendarId, hideMonth: hideMonth || undefined, pin: pinMonth || undefined, pinOrder: pinMonth ? Date.now() : undefined, by: (fbUser && fbUser.uid) || undefined, createdAt: Date.now() };
+    const t = { id: newId('t'), title, place, time, timeEnd: time ? timeEnd : null, minutes, repeat, startDate: dateKey, doneDates: {}, exDates: [], memo, memoDates: {}, diary, diaryDates: {}, link: link || undefined, notePriv: notePriv !== 'open' ? notePriv : undefined, subs: subs.length ? subs : undefined, color, calendarId, hideMonth: hideMonth || undefined, pin: pinMonth || undefined, pinOrder: pinMonth ? Date.now() : undefined, by: (fbUser && fbUser.uid) || undefined, createdAt: Date.now() };
     db.tasks.push(t);
     ui.justAddedId = `${t.id}@${dateKey}`;
   } else {
-    const t = { id: newId('t'), title, date: dateKey, time, timeEnd: time ? timeEnd : null, minutes, done: false, doneAt: null, memo, diary, link: link || undefined, notePriv: notePriv !== 'open' ? notePriv : undefined, subs: subs.length ? subs : undefined, color, calendarId, hideMonth: hideMonth || undefined, pin: pinMonth || undefined, pinOrder: pinMonth ? Date.now() : undefined, pushGoogle: pushGoogle || undefined, by: (fbUser && fbUser.uid) || undefined, createdAt: Date.now() };
+    const t = { id: newId('t'), title, place, date: dateKey, time, timeEnd: time ? timeEnd : null, minutes, done: false, doneAt: null, memo, diary, link: link || undefined, notePriv: notePriv !== 'open' ? notePriv : undefined, subs: subs.length ? subs : undefined, color, calendarId, hideMonth: hideMonth || undefined, pin: pinMonth || undefined, pinOrder: pinMonth ? Date.now() : undefined, pushGoogle: pushGoogle || undefined, by: (fbUser && fbUser.uid) || undefined, createdAt: Date.now() };
     db.tasks.push(t);
     ui.justAddedId = `${t.id}@${dateKey}`;
     if (pushGoogle && gcalCanWrite()) syncTarget = { ev: t, key: dateKey, meet: false };
@@ -5530,6 +5639,15 @@ function applyEdit(item, { title, dateKey, time, minutes, repeat, memo, diary, c
   }
   // メモ・日記・時刻・タイマー時間: 繰り返し中は「この日」の分として独立保存、単発は本体に
   const perDay = Boolean(r.repeat) && Boolean(repeat);
+  if (item.kind === 'task') {
+    if (perDay) {
+      if ((place || '') !== (r.place || '')) (r.placeDates ||= {})[item.key] = place || '';
+      else if (r.placeDates) delete r.placeDates[item.key];
+    } else {
+      r.place = place;
+      delete r.placeDates;
+    }
+  }
   const notesOk = canEditNotes(r); // 「共有・自分だけ書ける」で本人以外なら、メモ類は据え置き
   if (notesOk) {
     setPerDayField(r, 'memo', 'memoDates', item.key, memo, perDay);
@@ -6914,10 +7032,12 @@ function searchAll(qRaw) {
   for (const t of db.tasks) {
     const memoDayHit = Object.entries(t.memoDates || {}).find(([, v]) => hit(v));
     const titleDayHit = Object.entries(t.titleDates || {}).find(([, v]) => hit(v)); // 「この日だけ」タイトル
-    if (!hit(t.title) && !hit(t.memo) && !memoDayHit && !titleDayHit) continue;
+    const placeDayHit = Object.entries(t.placeDates || {}).find(([, v]) => hit(v));
+    if (!hit(t.title) && !hit(t.memo) && !hit(t.place) && !placeDayHit && !memoDayHit && !titleDayHit) continue;
     let key = t.date || t.startDate;
     if (t.repeat) {
       if (titleDayHit && !hit(t.title)) key = titleDayHit[0]; // その日だけのタイトルがヒット → その日へ
+      else if (placeDayHit && !hit(t.title)) key = placeDayHit[0];
       else if (memoDayHit && !hit(t.title)) key = memoDayHit[0]; // 日記（日ごとメモ）がヒット → その日へ
       else { // 直近の出現日へ（今日から1年以内・なければ開始日）
         for (let i = 0; i < 366; i += 1) { const k = toKey(addDays(new Date(), i)); if (occursOn(t, k)) { key = k; break; } }
@@ -8353,7 +8473,7 @@ function buildMemCard(it, code, canEdit) {
 
   const meta = [];
   if (it.time) meta.push(it.time + (it.timeEnd ? `〜${it.timeEnd}` : ''));
-  if (it.ref.place) meta.push(it.ref.place);
+  if (placeOn(it.ref, it.key)) meta.push(placeOn(it.ref, it.key));
   if ((it.ref.who || []).length) meta.push(it.ref.who.join('、'));
   if (meta.length) card.append(el('p', 'mem-meta', meta.join(' ・ ')));
 
