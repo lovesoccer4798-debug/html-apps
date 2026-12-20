@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v122';
+const APP_VERSION = 'v123';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -1667,11 +1667,12 @@ function renderGrid(body) {
       }
       limit.value = ui.schedMax;
       limit.onchange = () => { ui.schedMax = Number(limit.value); };
+      bar.querySelector('.sched-hint').textContent = `空きをタップして候補を作成（${ui.schedSlots.length}/5）。左上と右下の丸で長さを調整、中央を上下に動かして移動。中央をタップで解除。`;
       const label = el('label','sched-limit-label','上限');
       label.append(limit, el('span','','次の予定か日末まで'));
       row.append(label);
       if (matchMedia('(any-pointer: fine)').matches) {
-        bar.querySelector('.sched-hint').textContent = `下にドラッグして15分単位で選択（${ui.schedSlots.length}/5）。クリックで自動選択・解除。`;
+        bar.querySelector('.sched-hint').textContent = `下にドラッグして15分単位で選択（${ui.schedSlots.length}/5）。両端の丸で伸縮、中央をドラッグで移動、クリックで解除。`;
       }
     }
     const copyBtn = el('button', 'cta sched-copy', '定型文をコピー');
@@ -1814,14 +1815,7 @@ function renderGrid(body) {
     });
     // スケジュール候補の表示
     for (const s of ui.schedSlots.filter((x) => x.key === key)) {
-      const sb = el('button', 'tg-sched');
-      sb.type = 'button';
-      sb.style.top = `${(s.startMin / 60) * TG_HOUR_H + 1}px`;
-      sb.style.height = `${(s.durMin / 60) * TG_HOUR_H - 2}px`;
-      if (s.durMin < 30) sb.classList.add('is-short');
-      sb.append(el('span', 'tg-sched-t mono', `${tgMinToStr(s.startMin)}〜${tgMinToStr(s.startMin + s.durMin)}`));
-      sb.addEventListener('click', (e) => { e.stopPropagation(); ui.schedSlots = ui.schedSlots.filter((x) => x !== s); renderAll(); });
-      col.append(sb);
+      col.append(schedBlock(col, s));
     }
     const timed = itemsFor(key).filter(passFilter).filter((x) => x.time).map((it) => {
       const startMin = tgStrToMin(it.time);
@@ -1879,19 +1873,136 @@ const SCHED_TPL_DEFAULT = `以下の日程でご都合いかがでしょうか�
 
 ご都合が難しければ、他の日程もお送りします！`;
 
-function schedCandidate(key, startMin, endMin) {
-  if (ui.schedSlots.length >= 5) return { error: '候補は5つまでです（タップで解除できます）' };
-  if (ui.schedDur && endMin > 1440) return { error: '日付をまたぐ候補は選べません' };
-  endMin = Math.min(1440, endMin, startMin + (ui.schedDur || ui.schedMax));
+function schedBusy(key, except) {
   const busy = itemsFor(key).filter(it => it.time).map(it => {
     const start = tgStrToMin(it.time);
     return { start, end: it.timeEnd ? tgStrToMin(it.timeEnd) : start + (it.minutes || 60) };
   });
   if (!ui.schedDur) {
     for (const s of ui.schedSlots) {
-      if (s.key === key) busy.push({ start: s.startMin, end: s.startMin + s.durMin });
+      if (s !== except && s.key === key) busy.push({ start: s.startMin, end: s.startMin + s.durMin });
     }
   }
+  return busy;
+}
+
+function schedBlock(col, slot) {
+  const block = el('button', 'tg-sched');
+  block.type = 'button';
+  const text = el('span', 'tg-sched-t mono');
+  block.append(text);
+  function paint({ startMin, durMin }) {
+    block.style.top = `${startMin * TG_HOUR_H / 60 + 1}px`;
+    block.style.height = `${durMin * TG_HOUR_H / 60 - 2}px`;
+    block.classList.toggle('is-short', durMin < 30);
+    text.textContent = `${tgMinToStr(startMin)}〜${tgMinToStr(startMin + durMin)}`;
+    block.setAttribute('aria-label', `${text.textContent} の候補を解除`);
+  }
+  paint(slot);
+  let suppressClick = false;
+  block.onclick = e => {
+    e.stopPropagation();
+    if (e.target.closest('.tg-handle') || (suppressClick && e.detail)) return;
+    ui.schedSlots = ui.schedSlots.filter(x => x !== slot);
+    renderAll();
+  };
+  if (ui.schedDur) return block;
+  block.classList.add('can-adjust');
+  for (const [part, pos] of [['start','tg-h1'], ['end','tg-h2']]) {
+    const grip = el('span', 'tg-handle ' + pos);
+    grip.dataset.edge = part;
+    grip.setAttribute('aria-hidden', 'true');
+    block.append(grip);
+  }
+  block.onpointerdown = down => {
+    if (!down.isPrimary || down.button !== 0) return;
+    down.stopPropagation();
+    const edge = down.target.dataset.edge;
+    suppressClick = !!edge;
+    const origin = gridY(col, down.clientY);
+    const busy = schedBusy(slot.key, slot);
+    const start = slot.startMin, end = start + slot.durMin;
+    let min = 0, max = 1440;
+    for (const range of busy) {
+      if (range.end <= start) min = Math.max(min, range.end);
+      if (range.start >= end) max = Math.min(max, range.start);
+    }
+    const controller = new AbortController();
+    const on = (node, type, fn) => node.addEventListener(type, fn, { signal: controller.signal });
+    const pointer = down.pointerId;
+    const tip = el('div','sched-drag-time mono');
+    let moved = false, frame, lastY, candidate;
+    function finish(commit) {
+      controller.abort();
+      cancelAnimationFrame(frame);
+      if (block.hasPointerCapture(pointer)) block.releasePointerCapture(pointer);
+      tip.remove();
+      block.classList.remove('is-adjusting','is-invalid');
+      if (commit && candidate) Object.assign(slot, candidate);
+      paint(slot);
+    }
+    function update() {
+      if (!block.isConnected) return finish(false);
+      const delta = Math.round((gridY(col, lastY) - origin) / (TG_HOUR_H / 4)) * 15;
+      // Clamp on the original 15-minute lattice, including non-round event boundaries.
+      const shift = (lo, hi) => Math.max(Math.ceil(lo / 15) * 15, Math.min(Math.floor(hi / 15) * 15, delta));
+      let a = start, b = end;
+      const limit = Math.max(slot.durMin, ui.schedMax);
+      if (edge === 'start') a += shift(Math.max(min, end - limit) - start, slot.durMin - 15);
+      else if (edge === 'end') b += shift(15 - slot.durMin, Math.min(max, start + limit) - end);
+      else {
+        a += shift(-start, 1440 - end);
+        b = a + slot.durMin;
+      }
+      const conflict = busy.some(t => a < t.end && t.start < b);
+      candidate = conflict ? null : { startMin: a, durMin: b - a };
+      block.classList.toggle('is-invalid', conflict);
+      paint({ startMin: a, durMin: b - a });
+      tip.textContent = text.textContent + (conflict ? '　重複のため元に戻ります' : '　' + (b - a) + '分');
+    }
+    function scroll() {
+      if (!block.isConnected) return finish(false);
+      const top = Math.max(48, $('#scr-cal .appbar').getBoundingClientRect().bottom);
+      const dy = lastY < top + 12 ? -6 : lastY > innerHeight - 45 ? 6 : 0;
+      const y = scrollY;
+      if (dy) scrollBy(0,dy);
+      if (y === scrollY) return;
+      update();
+      frame = requestAnimationFrame(scroll);
+    }
+    block.setPointerCapture(pointer);
+    on(block, 'pointermove', e => {
+      if (e.pointerId !== pointer) return;
+      if (!moved) {
+        if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 5) return;
+        moved = suppressClick = true;
+        block.classList.add('is-adjusting');
+        document.body.append(tip);
+      }
+      lastY = e.clientY;
+      update();
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(scroll);
+    });
+    on(block, 'pointerup', e => {
+      if (e.pointerId !== pointer) return;
+      if (moved) { lastY = e.clientY; update(); }
+      finish(moved);
+    });
+    const cancel = () => { suppressClick = true; finish(false); };
+    on(block, 'pointercancel', cancel);
+    on(block, 'lostpointercapture', cancel);
+    on(window, 'blur', cancel);
+    on(window, 'keydown', e => { if (e.key === 'Escape') cancel(); });
+  };
+  return block;
+}
+
+function schedCandidate(key, startMin, endMin) {
+  if (ui.schedSlots.length >= 5) return { error: '候補は5つまでです（タップで解除できます）' };
+  if (ui.schedDur && endMin > 1440) return { error: '日付をまたぐ候補は選べません' };
+  endMin = Math.min(1440, endMin, startMin + (ui.schedDur || ui.schedMax));
+  const busy = schedBusy(key);
   for (const {start, end} of busy) {
     if (startMin >= end || start >= endMin) continue;
     if (ui.schedDur || start <= startMin) return { error: 'その時間には予定または候補があります' };
@@ -2592,7 +2703,7 @@ const HELP_FAQ = [
     { q: '友達と調整するには？', a: 'メニュー → スケジュール調整で候補を1〜5つ選び、「友達と調整」をタップ。予定名、回答人数（1〜30人）、複数選択か1つだけかを決めて「調整リンクを発行」を押します。', more: '「案内文をコピー」で日時とリンクをまとめて送れます。コピーできないときは「案内文を見る」を開き、本文を長押ししてください。' },
     { q: '友達の回答や備考は誰が見られる？', a: 'リンクを知る全員がニックネーム、○×、備考を見られます。ログイン不要で、全て不可でも回答できます。備考は任意で200文字までです。', more: '同じ日時を何人でも選べます。回答は1人1回で、送信後は変更できません。同じニックネームは使えません。' },
     { q: '発行した友達調整のリンクに戻りたい', a: '発行した端末で「スケジュール調整 → 友達と調整」を開き、履歴の予定名を選びます。候補の選び直しは不要です。「回答を更新」で最新の集計を確認できます。', more: '主催者が日時を選び「確定して予定に追加」を押すと自分のマイカレンダーに登録されます。参加者への自動メールはありません。' },
-    { q: '5時間の空きや120分を選ぶには？', a: '30・60・90・120分のほか、「自由」では上限を15分〜12時間で指定できます。初期値は5時間です。', more: 'PCは下にドラッグして15分単位で選べます。タップは30分単位で開始。次の予定・タスク・候補や日末までで短くなります。置いた候補をもう一度タップすると解除できます。' },
+    { q: '5時間の空きや120分を選ぶには？', a: '30・60・90・120分のほか、「自由」では上限を15分〜12時間で指定できます。初期値は5時間です。', more: 'タップすると上限か次の予定・候補・日末まで広がります。左上の丸で開始、右下の丸で終了、中央を上下に動かして15分単位で調整。中央をタップすると解除します。PCは空き時間を下にドラッグしても選べます。' },
     { q: '1対1の予約と自動案内の違いは？', a: '「リンクを発行」は相手が1つ選んだら確定する予約です。「自動案内リンク」は主催者のGoogle追加連携後、確定した予定の登録とメール案内を行います。', more: '候補だけ伝えたい場合は「定型文をコピー」。友達と複数人で投票する場合は「友達と調整」を使います。' },
   ]],
   ['予定・タスクと振り返り', [
