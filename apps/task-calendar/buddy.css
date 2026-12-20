@@ -43,3 +43,7 @@
 .buddy-chat form { display: flex; flex-wrap: wrap; gap: 8px; }
 .buddy-chat form textarea { flex-basis: 100%; }
 #buddy-settings > button { margin: 0 6px 10px 0; }
+.buddy-status { flex-basis: 100%; margin: 0; font-size: 13px; line-height: 1.55; color: var(--tc-ink2); overflow-wrap: anywhere; }
+.buddy-chat .buddy-check { margin: 10px 0; }
+.buddy-chat .buddy-log:not(:empty) { margin: 10px 0; max-height: min(260px, 34dvh); }
+.buddy-chat form .cta:disabled { opacity: .7; }
