@@ -589,3 +589,8 @@ v117 実装完了。codex/taskare-header-routines。Chromeで tests/v117.cjs、v
 既存の着せ替え・プロフィール帳・日程調整を拡張。友達の回答は既存のmeetの一回限りの回答枠を人数分用意する。新たな外部サービスや権限変更は行わない。
 
 v118 実装完了。codex/taskare-glass-and-friends。Chromeで v118・v117・v116・v115・v114・v113・v108・offline が通過。tests/friend-poll.cjs は Java 21 と Firestore Emulator（FIRESTORE_EMULATOR_JAR または ~/.cache/firebase/emulators/cloud-firestore-emulator-v1.20.2.jar）、同梱SDKで実行。主催者と匿名3画面、同時送信の競合・15人枠・同名・締切・予定登録・プロフィール回答の取り込みを検証。本番のFirebaseルールとiPhone実機は未確認。既存のmeetルールを利用し、新しいWorkerや権限のデプロイは行わない。
+
+## 2026-12-20 v119
+既存の日程調整・記念日・月表示・プロフィール帳の拡張。友達の備考、120分と上限つき自由枠、記念日フォルダ、時間指定の反転、端末内の写真と6種のアイコンを追加する。ロードマップと外部権限の変更はなし。
+
+v119 実装完了。codex/taskare-poll-and-keepsakes。Chromeで v119・v118・v117・v116・v115・v114・v113・v108・v106・offline を確認。自由枠の上限、日末・重複、分類の移動と解除、昼夜・時間指定、写真の再読込・保存失敗・頭文字への復帰、6種のオフライン表示を検証。Firestoreエミュレーターで友達の備考と5時間の予定登録、予約Worker・通知クライアントの21テストとローカルWorkerランタイムの1テストが通過。iPhone実機・本番でのリンク発行やメール送信は未確認。友達調整は既存ルールを使用。自動案内リンクで3時間を超える場合のみ、別途予約Workerの更新が必要。今回はPRまでで本番デプロイなし。
