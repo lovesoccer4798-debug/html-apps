@@ -43,6 +43,7 @@ const path = require('node:path');
     assert.deepEqual(await slots(),[[630,135]]);
     await drag('',60);
     assert.deepEqual(await slots(),[[690,135]]);
+    assert.match(await page.evaluate(()=>schedText()),/11:30〜13:45/);
     await page.screenshot({path:'/tmp/taskare-v123/slot.png'});
     await drag('',60);
     await drag('',-60,true);
@@ -55,6 +56,19 @@ const path = require('node:path');
     assert.deepEqual(await slots(),[[645,45]]);
     await drag('',0);
     assert.deepEqual(await slots(),[]);
+    await page.evaluate(()=>{
+      ui.schedSlots=[600,675,720,750,780].map(startMin=>({key:todayKey(),startMin,durMin:30}));
+      renderAll();
+    });
+    await drag(' .tg-h2',90);
+    assert.deepEqual((await slots())[0],[600,75]);
+    await drag('',30);
+    assert.deepEqual((await slots())[0],[600,75]);
+    assert.equal((await slots()).length,5);
+    await page.evaluate(()=>{ui.schedDur=60; renderAll();});
+    assert.equal(await page.locator('.tg-sched .tg-handle').count(),0);
+    await drag('',0);
+    assert.equal((await slots()).length,4);
     assert.deepEqual(errors,[]);
     console.log('v123 touch OK');
   } finally { await browser.close(); }
