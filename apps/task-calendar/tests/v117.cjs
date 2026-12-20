@@ -59,7 +59,7 @@ const { chromium } = require('playwright');
     const sets = new Set();
     for (const style of ['standard','minimal','round','geo','solid']) {
       await click('[data-icons='+style+']');
-      assert.equal(await page.locator('#bottomnav button svg').count(),8);
+      assert.equal(await page.locator('#bottomnav button svg').count(),9);
       sets.add(await page.locator('#bottomnav svg').first().innerHTML());
       assert.equal(await page.getAttribute('html','data-nav'),'glass');
     }
