@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v118';
+const APP_VERSION = 'v119';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -325,6 +325,7 @@ const ui = {
   memStampOpen: null,       // スタンプ一覧を開いている思い出のid
   schedMode: false,         // スケジュール調整モード（時間割で空き枠を選ぶ）
   schedSlots: [],           // [{key, startMin, durMin}], up to five candidates
+  schedMax: 300,
   schedDur: 60,             // 候補1枠の長さ（分）
   schedMeet: false,         // （旧）確定時にMeet発行するか
   schedMeetTool: 'none',    // 会議ツール: 'none' | 'meet'(Google Meet自動) | 'link'(Zoom等を貼る)
@@ -1583,13 +1584,25 @@ function renderGrid(body) {
     bar.append(el('p', 'sched-hint', `空いている時間をタップして選択（${ui.schedSlots.length}/5）。もう一度タップで解除。`));
     const row = el('div', 'sched-row');
     const durSeg = el('div', 'seg');
-    [[30, '30分'], [60, '60分'], [90, '90分']].forEach(([v, label]) => {
+    [[30, '30分'], [60, '60分'], [90, '90分'], [120, '120分'], [0, '自由']].forEach(([v, label]) => {
       const b = el('button', `seg-btn${ui.schedDur === v ? ' is-active' : ''}`, label);
       b.type = 'button';
       b.addEventListener('click', () => { ui.schedDur = v; renderAll(); });
       durSeg.append(b);
     });
     row.append(durSeg);
+    if (!ui.schedDur) {
+      const limit = el('select', 'sched-limit');
+      for (let minutes = 15; minutes <= 720; minutes += 15) {
+        const h = Math.floor(minutes / 60), m = minutes % 60;
+        limit.add(new Option((h ? h + '時間' : '') + (m ? m + '分' : ''), minutes));
+      }
+      limit.value = ui.schedMax;
+      limit.onchange = () => { ui.schedMax = Number(limit.value); };
+      const label = el('label','sched-limit-label','上限');
+      label.append(limit, el('span','','次の予定か日末まで'));
+      row.append(label);
+    }
     const copyBtn = el('button', 'cta sched-copy', '定型文をコピー');
     copyBtn.type = 'button';
     copyBtn.disabled = !ui.schedSlots.length;
@@ -1795,17 +1808,20 @@ const SCHED_TPL_DEFAULT = `以下の日程でご都合いかがでしょうか�
 
 function schedAddSlot(key, y) {
   if (ui.schedSlots.length >= 5) { flashToast('候補は5つまでです（タップで解除できます）'); return; }
-  let startMin = Math.round((y / TG_HOUR_H) * 60 / 30) * 30; // 30分にスナップ
-  startMin = Math.max(0, Math.min(24 * 60 - ui.schedDur, startMin));
-  // 既存の予定・タスクと重なる枠は「空き」ではないので置けない（正直に伝える）
-  const busy = itemsFor(key).filter(passFilter).some((it) => {
-    if (!it.time) return false;
-    const s = tgStrToMin(it.time);
-    const e2 = it.timeEnd ? tgStrToMin(it.timeEnd) : s + (it.minutes || 60);
-    return startMin < e2 && s < startMin + ui.schedDur;
-  });
-  if (busy) { flashToast('その時間には予定があります（空いている枠を選んでね）'); return; }
-  ui.schedSlots.push({ key, startMin, durMin: ui.schedDur });
+  const startMin = Math.max(0, Math.round((y / TG_HOUR_H) * 2) * 30);
+  let endMin = startMin + (ui.schedDur || ui.schedMax);
+  if (ui.schedDur && endMin > 1440) { flashToast('日付をまたぐ候補は選べません'); return; }
+  endMin = Math.min(1440, endMin);
+  for (const it of itemsFor(key)) {
+    if (!it.time) continue;
+    const start = tgStrToMin(it.time);
+    const end = it.timeEnd ? tgStrToMin(it.timeEnd) : start + (it.minutes || 60);
+    if (startMin >= end || start >= endMin) continue;
+    if (ui.schedDur || start <= startMin) { flashToast('その時間には予定があります'); return; }
+    endMin = start;
+  }
+  if (endMin - startMin < 15) { flashToast('15分以上空いている時間を選んでください'); return; }
+  ui.schedSlots.push({ key, startMin, durMin: endMin - startMin });
   renderAll();
 }
 
@@ -1941,7 +1957,11 @@ async function schedCancelOffer(code) {
 function schedEditOffer(o) {
   ui.schedEditCode = o.code;
   ui.schedSlots = (o.slots || []).map((s) => ({ ...s }));
-  if (o.slots && o.slots[0]) ui.schedDur = o.slots[0].durMin;
+  if (o.slots?.length) {
+    const duration = o.slots[0].durMin;
+    ui.schedDur = [30,60,90,120].includes(duration) ? duration : 0;
+    if (!ui.schedDur) ui.schedMax = Math.ceil(duration / 15) * 15;
+  }
   ui.schedMeetTool = o.meetTool || (o.meet ? 'meet' : (o.meetLink ? 'link' : 'none'));
   ui.schedMeetLink = ui.schedMeetTool === 'link' ? (o.meetLink || '') : '';
   flashToast('候補を読み込みました。変更して「変更を保存」を押してね');

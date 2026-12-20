@@ -3,17 +3,17 @@
 /* Task Calendar service worker — オフラインでも開けるようにする（PWA）。
    スコープはこのアプリのディレクトリのみ。他のNESTアプリには影響しない。 */
 
-const CACHE_NAME = 'task-calendar-v118';
+const CACHE_NAME = 'task-calendar-v119';
 const ASSETS = [
   './',
   './index.html',
-  './style.css?v=117',
+  './style.css?v=119',
   './tokens.css?v=115',
   './vendor/readings.js?v=115',
   './event-tools.js?v=116',
-  './app.js?v=118',
-  './friend-poll.js?v=118',
-  './friend-poll.css?v=118',
+  './app.js?v=119',
+  './friend-poll.js?v=119',
+  './friend-poll.css?v=119',
   './wardrobe.js?v=118',
   './wardrobe.css?v=113',
   './buddy.js?v=110',
