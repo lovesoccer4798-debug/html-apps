@@ -128,6 +128,28 @@ const { chromium } = require('playwright');
     await a.click('.friend-dialog .cta');
     await a.locator('.friend-notice').filter({hasText:'終了'}).waitFor();
     assert.equal(await host.evaluate(()=>db.events.length),1);
+    await host.tap('.friend-dismiss');
+    await host.tap('.friend-start');
+    await host.tap('.friend-dialog .cta');
+    await host.locator('.friend-notice').filter({hasText:'予定名を入力'}).waitFor();
+    await host.fill('.friend-dialog input[maxlength="60"]','通信待ち');
+    await host.evaluate(() => {
+      const store = firebase.firestore();
+      const batch = store.batch.bind(store);
+      store.batch = () => {
+        const b = batch(), commit = b.commit.bind(b);
+        b.commit = () => new Promise(resolve => { window.releasePoll = () => resolve(commit()); });
+        return b;
+      };
+    });
+    await host.tap('.friend-dialog .cta');
+    await host.getByText('発行中…',{exact:true}).waitFor();
+    await host.tap('.friend-dismiss');
+    await host.tap('.friend-start');
+    assert.ok(await host.locator('.friend-dialog .cta').isDisabled());
+    await host.evaluate(()=>window.releasePoll());
+    await host.waitForSelector('.friend-dialog input[readonly]');
+    assert.equal(await host.evaluate(()=>db.settings.friendPolls.length),3);
     const profileCode = await host.evaluate(async () => {
       ui.personName = 'テスト';
       await issueProfileRequest(ui.personName);

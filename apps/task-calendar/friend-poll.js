@@ -126,7 +126,7 @@ const FriendPoll = (() => {
       notice.textContent = '';
       try { await fn(); }
       catch (err) {
-        if (current === generation) notice.textContent = explain(err);
+        if (current === generation) { notice.textContent = explain(err); notice.scrollIntoView({block:'nearest'}); }
       } finally { b.disabled = false; }
     };
     return b;
@@ -134,7 +134,7 @@ const FriendPoll = (() => {
   const dismiss = button('×', () => dialog.close(), 'friend-dismiss');
   dismiss.setAttribute('aria-label','閉じる');
   let returnToForm;
-  const back = button('戻る', () => returnToForm(), 'friend-back');
+  const back = button('戻る', () => returnToForm?.(), 'friend-back');
   back.hidden = true;
   header.append(back,heading,dismiss);
   dialog.append(header,notice,content);
@@ -175,6 +175,7 @@ const FriendPoll = (() => {
     row.append(field('回答人数の上限',limit),field('選べる日時',mode));
     if (slots.length) {
       content.append(field('予定名',title),row,el('strong','','候補日時'));
+      title.required = true;
       for (const s of slots) content.append(el('div','friend-time',label(s)));
       content.append(hint('リンクを知る全員に予定名・日時・ニックネーム・回答・備考が表示されます。投票だけでは予定は確定せず、メールも送りません。'));
       const issue = button('調整リンクを発行',async () => {
@@ -209,7 +210,14 @@ const FriendPoll = (() => {
         if (token === generation) notice.textContent = explain(err);
       });
     } else content.append(hint('時間割で候補を1〜5件選んでから、もう一度ここを開いてください。'));
+    if (!slots.length && pending.has(owner)) {
+      content.append(hint('発行の完了を待っています…'));
+      pending.get(owner).then(result => {
+        if (token === generation && dialog.open) show(result.code,true,false,result);
+      }).catch(err => { if (token === generation) notice.textContent = explain(err); });
+    }
     const previous = (db.settings.friendPolls || []).filter(o => o.ownerUid === fbUser?.uid && validCode(o.code));
+    if (!owner) content.append(hint('発行と履歴の確認には、設定 → 連携・同期 → アカウントと同期でログインしてください。'));
     if (previous.length) {
       content.append(el('strong','','この端末で発行したリンク'));
       for (const o of previous) content.append(button(o.title + '　›', () => show(o.code,true)));
