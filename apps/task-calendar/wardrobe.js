@@ -271,6 +271,7 @@
         interval: interval.value, group: group.value, ids: groups[group.value], start: Date.now(),
       };
     }
+    if (Object.hasOwn(categories, group.value)) category = group.value;
     save(); refreshRotation();
   }
   interval.onchange = group.onchange = setRotation;

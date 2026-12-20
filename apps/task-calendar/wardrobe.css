@@ -145,3 +145,4 @@ body:has(dialog[open]) { overflow: hidden; }
 .rotation-fields label { font-size: 12px; color: var(--tc-ink2); }
 .rotation-fields select { display: block; width: 100%; color: var(--tc-ink); background: var(--tc-surface); border: 1px solid var(--tc-line); border-radius: 9px; padding: 9px 3px; font-size: 13px; margin-top: 4px; }
 #rotation .hint { padding-bottom: 12px; }
+:root[data-illustration] #design-sample { background-size: 203% auto; background-position: var(--scene-side) 50%; }
