@@ -35,3 +35,10 @@
 .friend-dialog :is(th,td) { padding: 6px 2px; border-bottom: 1px solid var(--tc-line); }
 .friend-dialog .yes { background: var(--tc-accent-soft); font-weight: 700; }
 .friend-choice small { margin-left: auto; white-space: nowrap; }
+.friend-note { padding: 8px 12px; border-inline-start: 3px solid var(--tc-accent); background: var(--tc-surface2); border-radius: 0 10px 10px 0; }
+.friend-note strong { display: block; font-size: 12px; color: var(--tc-ink2); }
+.friend-note span { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sched-limit-label { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; width: 100%; font-size: 12px; }
+.sched-limit { font: inherit; font-size: 16px; padding: 6px; border-radius: 8px; background: var(--tc-bg); color: var(--tc-ink); }
+.sched-row:first-of-type .seg { display: flex; width: 100%; }
+.sched-row:first-of-type .seg-btn { flex: 1; white-space: nowrap; padding: 8px 2px; }

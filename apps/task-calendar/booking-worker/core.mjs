@@ -24,7 +24,7 @@ export function validateOffer(data, now = Date.now()) {
   check(data && Array.isArray(data.slots) && data.slots.length > 0 && data.slots.length <= 5);
   const slots = data.slots.map(s => {
     check(s && /^\d{4}-\d{2}-\d{2}$/.test(s.key) && Number.isInteger(s.startMin) && s.startMin >= 0
-      && Number.isInteger(s.durMin) && s.durMin >= 15 && s.durMin <= 180 && s.startMin + s.durMin <= 1440);
+      && Number.isInteger(s.durMin) && s.durMin >= 15 && s.durMin <= 720 && s.startMin + s.durMin <= 1440);
     const midnight = Date.parse(`${s.key}T00:00:00Z`);
     check(Number.isFinite(midnight) && new Date(midnight).toISOString().slice(0, 10) === s.key);
     const slot = { key: s.key, startMin: s.startMin, durMin: s.durMin };

@@ -3510,3 +3510,34 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .copy-range input { display: block; font-size: 16px; padding: 6px 2px; color: var(--tc-ink); background: var(--tc-surface); border: 1px solid var(--tc-line); border-radius: var(--tc-r-cell); }
 #copy-status { color: var(--tc-ink); }
 :root #scr-cal .mo-grid.timetree { gap: 0; }
+
+/* Anniversary folders */
+.anniv-folders, .anniv-folder-edit:not([hidden]) {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px;
+}
+.anniv-folders select, .anniv-folder-edit input {
+  flex: 1 1 110px; min-width: 0; max-width: 100%; font-size: 16px; color: var(--tc-ink);
+  padding: 10px; background: var(--tc-surface); border: 1px solid var(--tc-line); border-radius: var(--tc-r-cell);
+}
+.anniv-folders button, .anniv-folder-edit button {
+  font-size: 13px; font-weight: 600; color: var(--tc-ink); background: var(--tc-surface2);
+  border-radius: var(--tc-r-cell); padding: 10px; min-height: 42px;
+}
+.anniv-folder-edit .folder-remove { width: 100%; color: var(--tc-red, var(--tc-ink2)); }
+.anniv-folder-name { font-size: 12px; color: var(--tc-accent); overflow-wrap: anywhere; }
+
+/* Profile portraits */
+.avatar-art { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.avatar-picker { min-width: 0; border: 0; padding: 0; margin: 12px 0 16px; }
+.avatar-summary { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-block: 5px 12px; }
+.avatar-summary button { min-height: 40px; font-size: 13px; font-weight: 600; color: var(--tc-ink2); }
+.avatar-summary .avatar-upload { border-radius: var(--tc-r-cell); padding: 0 12px; background: var(--tc-accent-soft); color: var(--tc-accent); }
+.avatar-reset:disabled { opacity: .5; }
+.avatar-options { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+.avatar-options button {
+  display: grid; justify-items: center; gap: 4px; padding: 7px 2px; border-radius: var(--tc-r-cell);
+  font-size: 12px; color: var(--tc-ink2); border: 1px solid var(--tc-line); background: var(--tc-surface2);
+}
+.avatar-options button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--tc-accent); background: var(--tc-accent-soft); color: var(--tc-ink); font-weight: 700; }
+.avatar-options .person-av { width: 54px; height: 54px; background: none; }
+.avatar-picker .hint { margin: 8px 0 0; }

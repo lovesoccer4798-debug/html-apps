@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v118';
+const APP_VERSION = 'v119';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -252,7 +252,7 @@ const ICONS = {
 const PRESET_DEFAULT = { 'view:grid': true, 'view:year': true, 'nav:anniv': true, 'nav:routines': true, 'section:sleep': true };
 
 function defaultDb() {
-  return { tasks: [], events: [], notes: {}, routines: [], goals: {}, sleep: {}, dayLogs: {}, calendars: [{ id: 'c-default', name: 'マイカレンダー', color: 'green', order: 0 }], boards: [], boardItems: [], sharedJoined: [], sharedCache: {}, people: [], peopleProfiles: {}, anniversaries: [], colorRules: [], packages: [], periodNotes: {}, settings: { theme: 'auto', accent: 'green', font: 'gothic', monthStyle: 'dots', fontSize: 'large', calendarFilter: 'all', sleepMode: 'evening', zoomLock: true, timerNotify: false, styleVariant: 'round', monthEdge: false, stickyHeader: true, monthHideRoutines: false, invertEvents: false, monthChipCenter: false, startView: 'day', timerStyle: '', mirrorShared: false, notePrivDefault: 'open', appIcon: 'default', memShowInCal: {}, userName: '', senderName: '', peopleGroups: [], notion: { url: '', secret: '', dbId: '', on: false } }, running: null };
+  return { tasks: [], events: [], notes: {}, routines: [], goals: {}, sleep: {}, dayLogs: {}, calendars: [{ id: 'c-default', name: 'マイカレンダー', color: 'green', order: 0 }], boards: [], boardItems: [], sharedJoined: [], sharedCache: {}, people: [], peopleProfiles: {}, anniversaries: [], annivFolders: [], colorRules: [], packages: [], periodNotes: {}, settings: { theme: 'auto', accent: 'green', font: 'gothic', monthStyle: 'dots', fontSize: 'large', calendarFilter: 'all', sleepMode: 'evening', zoomLock: true, timerNotify: false, styleVariant: 'round', monthEdge: false, stickyHeader: true, monthHideRoutines: false, invertEvents: false, monthChipCenter: false, startView: 'day', timerStyle: '', mirrorShared: false, notePrivDefault: 'open', appIcon: 'default', memShowInCal: {}, userName: '', senderName: '', peopleGroups: [], notion: { url: '', secret: '', dbId: '', on: false } }, running: null };
 }
 
 function loadDb() {
@@ -288,18 +288,21 @@ if (!Array.isArray(db.calendars) || db.calendars.length === 0) {
 function persistLocal() {
   try {
     localStorage.setItem(STORAGE_V2, JSON.stringify(db));
+    return true;
   } catch (err) {
     console.warn('Task Calendar: failed to save', err); // keep working in-memory
+    return false;
   }
 }
 function save() {
   if (db.settings.mirrorShared) syncSharedMirrors(); // 共有の予定を自分のカレンダーにも控える（設定ON時）
   db.updatedAt = Date.now();
-  persistLocal();
+  const stored = persistLocal();
   scheduleCloudPush(); // ログイン中ならクラウドへも（デバウンス）
   scheduleSharedPush(); // 共有カレンダーの変更も（デバウンス・差分があるときだけ書く）
   scheduleNotionPush(); // Notion連携ONなら未反映の日を（デバウンス）
   scheduleMeetSync(); // 予約リンクの候補から、埋まった枠を外す（デバウンス）
+  return stored;
 }
 
 /* ========== ui state (not persisted) ========== */
@@ -325,6 +328,7 @@ const ui = {
   memStampOpen: null,       // スタンプ一覧を開いている思い出のid
   schedMode: false,         // スケジュール調整モード（時間割で空き枠を選ぶ）
   schedSlots: [],           // [{key, startMin, durMin}], up to five candidates
+  schedMax: 300,
   schedDur: 60,             // 候補1枠の長さ（分）
   schedMeet: false,         // （旧）確定時にMeet発行するか
   schedMeetTool: 'none',    // 会議ツール: 'none' | 'meet'(Google Meet自動) | 'link'(Zoom等を貼る)
@@ -1583,13 +1587,25 @@ function renderGrid(body) {
     bar.append(el('p', 'sched-hint', `空いている時間をタップして選択（${ui.schedSlots.length}/5）。もう一度タップで解除。`));
     const row = el('div', 'sched-row');
     const durSeg = el('div', 'seg');
-    [[30, '30分'], [60, '60分'], [90, '90分']].forEach(([v, label]) => {
+    [[30, '30分'], [60, '60分'], [90, '90分'], [120, '120分'], [0, '自由']].forEach(([v, label]) => {
       const b = el('button', `seg-btn${ui.schedDur === v ? ' is-active' : ''}`, label);
       b.type = 'button';
       b.addEventListener('click', () => { ui.schedDur = v; renderAll(); });
       durSeg.append(b);
     });
     row.append(durSeg);
+    if (!ui.schedDur) {
+      const limit = el('select', 'sched-limit');
+      for (let minutes = 15; minutes <= 720; minutes += 15) {
+        const h = Math.floor(minutes / 60), m = minutes % 60;
+        limit.add(new Option((h ? h + '時間' : '') + (m ? m + '分' : ''), minutes));
+      }
+      limit.value = ui.schedMax;
+      limit.onchange = () => { ui.schedMax = Number(limit.value); };
+      const label = el('label','sched-limit-label','上限');
+      label.append(limit, el('span','','次の予定か日末まで'));
+      row.append(label);
+    }
     const copyBtn = el('button', 'cta sched-copy', '定型文をコピー');
     copyBtn.type = 'button';
     copyBtn.disabled = !ui.schedSlots.length;
@@ -1795,17 +1811,20 @@ const SCHED_TPL_DEFAULT = `以下の日程でご都合いかがでしょうか�
 
 function schedAddSlot(key, y) {
   if (ui.schedSlots.length >= 5) { flashToast('候補は5つまでです（タップで解除できます）'); return; }
-  let startMin = Math.round((y / TG_HOUR_H) * 60 / 30) * 30; // 30分にスナップ
-  startMin = Math.max(0, Math.min(24 * 60 - ui.schedDur, startMin));
-  // 既存の予定・タスクと重なる枠は「空き」ではないので置けない（正直に伝える）
-  const busy = itemsFor(key).filter(passFilter).some((it) => {
-    if (!it.time) return false;
-    const s = tgStrToMin(it.time);
-    const e2 = it.timeEnd ? tgStrToMin(it.timeEnd) : s + (it.minutes || 60);
-    return startMin < e2 && s < startMin + ui.schedDur;
-  });
-  if (busy) { flashToast('その時間には予定があります（空いている枠を選んでね）'); return; }
-  ui.schedSlots.push({ key, startMin, durMin: ui.schedDur });
+  const startMin = Math.max(0, Math.round((y / TG_HOUR_H) * 2) * 30);
+  let endMin = startMin + (ui.schedDur || ui.schedMax);
+  if (ui.schedDur && endMin > 1440) { flashToast('日付をまたぐ候補は選べません'); return; }
+  endMin = Math.min(1440, endMin);
+  for (const it of itemsFor(key)) {
+    if (!it.time) continue;
+    const start = tgStrToMin(it.time);
+    const end = it.timeEnd ? tgStrToMin(it.timeEnd) : start + (it.minutes || 60);
+    if (startMin >= end || start >= endMin) continue;
+    if (ui.schedDur || start <= startMin) { flashToast('その時間には予定があります'); return; }
+    endMin = start;
+  }
+  if (endMin - startMin < 15) { flashToast('15分以上空いている時間を選んでください'); return; }
+  ui.schedSlots.push({ key, startMin, durMin: endMin - startMin });
   renderAll();
 }
 
@@ -1941,7 +1960,11 @@ async function schedCancelOffer(code) {
 function schedEditOffer(o) {
   ui.schedEditCode = o.code;
   ui.schedSlots = (o.slots || []).map((s) => ({ ...s }));
-  if (o.slots && o.slots[0]) ui.schedDur = o.slots[0].durMin;
+  if (o.slots?.length) {
+    const duration = o.slots[0].durMin;
+    ui.schedDur = [30,60,90,120].includes(duration) ? duration : 0;
+    if (!ui.schedDur) ui.schedMax = Math.ceil(duration / 15) * 15;
+  }
   ui.schedMeetTool = o.meetTool || (o.meet ? 'meet' : (o.meetLink ? 'link' : 'none'));
   ui.schedMeetLink = ui.schedMeetTool === 'link' ? (o.meetLink || '') : '';
   flashToast('候補を読み込みました。変更して「変更を保存」を押してね');
@@ -3060,6 +3083,12 @@ function renderMonth(body) {
           if (invert) { chip.style.background = 'transparent'; chip.style.color = cc; chip.style.borderColor = cc; }
           else chip.style.background = cc;
         }
+        const timed = it.span ? timeOn(it.ref,it.ref.date) : it.time;
+        if (timed && tintTimedItems()) {
+          const color = cc || (it.kind === 'event' ? 'var(--tc-ink3)' : 'var(--tc-accent)');
+          chip.style.color = color;
+          chip.style.background = `color-mix(in srgb, ${color} 15%, var(--tc-surface))`;
+        }
         const ec = itemEdgeColor(it);
         if (ec) chip.style.boxShadow = `inset 0 0 0 1.5px ${ec}`;
         // 連日バーの橋渡し量: TimeTree風はセル内パディング(1px)分、予定表はセル間ギャップ(2px)分。
@@ -4032,7 +4061,7 @@ function renderPeopleBookResults(names = allPeopleNames(), groups = peopleGroups
     star.setAttribute('aria-label', pmeta.favorite ? `${name}のお気に入りを外す` : `${name}をお気に入りにする`);
     star.innerHTML = ICONS.star;
     star.addEventListener('click', () => togglePeopleFavorite(name));
-    row.append(star, el('span', 'person-av', (name || '?').trim().slice(0, 1)));
+    row.append(star, profileAvatar(name));
 
     const open = el('button', 'peoplebook-open');
     open.type = 'button';
@@ -4082,7 +4111,7 @@ function renderPeopleSection(container, keys, periodLabel) {
   for (const [name, c] of list) {
     const row = el('button', 'person-row');
     row.type = 'button';
-    const av = el('span', 'person-av', (name || '?').trim().slice(0, 1));
+    const av = profileAvatar(name);
     row.append(av);
     row.append(el('span', 'person-name', name));
     row.append(el('span', 'person-count mono', `${c}回`));
@@ -4097,7 +4126,7 @@ function openPerson(name) {
   ui.prevScreen = ui.screen;
   ui.screen = 'person';
   // 何か書いてあるときは「読む」から。まだ空っぽなら入力欄をそのまま開く
-  ui.personEdit = profileFilled(name).length === 0;
+  ui.personEdit = !personProfile(name)._avatar && profileFilled(name).length === 0;
   renderAll();
 }
 function personProfile(name) {
@@ -4150,7 +4179,7 @@ function buildProfileView(name, prof) {
   card.append(edit);
 
   const hero = el('div', 'prof-hero');
-  const av = el('span', 'prof-av', (name || '?').trim().slice(0, 1));
+  const av = profileAvatar(name,'prof-av');
   hero.append(av);
   const heroText = el('div', 'prof-hero-txt');
   heroText.append(el('p', 'prof-nick', val('nick') || name));
@@ -4241,6 +4270,7 @@ function buildProfileGuestbookView(name, prof) {
 function buildProfileEdit(name, prof) {
   const card = el('div', 'card');
   card.append(el('p', 'section-label', 'プロフィール帳'));
+  card.append(profileAvatarPicker(name,prof));
   const membership = el('fieldset', 'profile-membership');
   membership.append(el('legend', 'f-label', 'グループ'));
   peopleGroups().forEach((group) => {
@@ -4339,7 +4369,7 @@ function buildProfileEdit(name, prof) {
   done.type = 'button';
   done.addEventListener('click', () => {
     save();
-    if (!profileFilled(name).length) { flashToast('まだ何も書かれていません'); return; }
+    if (!personProfile(name)._avatar && !profileFilled(name).length) { flashToast('まだ何も書かれていません'); return; }
     ui.personEdit = false;
     renderPerson();
     $('#person-body').scrollIntoView({ block: 'start' });
@@ -4698,6 +4728,7 @@ function renderSettings() {
   renderEdgeCals();
   const ie = $('#invert-events-toggle');
   if (ie) ie.checked = !!db.settings.invertEvents;
+  $('#tint-timed-toggle').checked = tintTimedItems();
   const cca = $('#chip-center-toggle');
   if (cca) cca.checked = !!db.settings.monthChipCenter;
   const ms = $('#mirror-shared');
@@ -4927,7 +4958,18 @@ document.querySelectorAll('#sticky-seg button').forEach((b2) => {
   });
 });
 
+function tintTimedItems() {
+  return !db.settings.invertEvents && db.settings.tintTimed !== false;
+}
+$('#tint-timed-toggle').addEventListener('change', (e) => {
+  db.settings.tintTimed = e.target.checked;
+  if (e.target.checked) db.settings.invertEvents = false;
+  save();
+  renderAll();
+});
+
 $('#invert-events-toggle').addEventListener('change', (e) => {
+  if (e.target.checked) db.settings.tintTimed = false;
   db.settings.invertEvents = e.target.checked;
   save();
   renderAll();
@@ -6782,19 +6824,23 @@ async function vbImageUrl(key) {
     return url;
   } catch (err) { return null; }
 }
-function vbShrink(file) { // 長辺1280pxへ縮小してJPEG化
+function vbShrink(file, maxSide = 1280, square = false) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
-      const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
-      const cv = document.createElement('canvas');
-      cv.width = Math.max(1, Math.round(img.width * scale));
-      cv.height = Math.max(1, Math.round(img.height * scale));
-      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-      URL.revokeObjectURL(img.src);
-      cv.toBlob((b) => (b ? resolve(b) : reject(new Error('encode failed'))), 'image/jpeg', 0.82);
+      try {
+        const side = Math.min(img.width, img.height);
+        const w = square ? side : img.width, h = square ? side : img.height;
+        const scale = Math.min(1, maxSide / Math.max(w,h));
+        const cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(w * scale));
+        cv.height = Math.max(1, Math.round(h * scale));
+        cv.getContext('2d').drawImage(img, (img.width-w)/2, (img.height-h)/2, w,h, 0,0, cv.width,cv.height);
+        cv.toBlob(b => b ? resolve(b) : reject(new Error('encode failed')), square ? 'image/webp' : 'image/jpeg', 0.82);
+      } catch (err) { reject(err); }
+      finally { URL.revokeObjectURL(img.src); }
     };
-    img.onerror = () => reject(new Error('image load failed'));
+    img.onerror = () => { URL.revokeObjectURL(img.src); reject(new Error('image load failed')); };
     img.src = URL.createObjectURL(file);
   });
 }
@@ -7558,7 +7604,7 @@ function renderGcalCard() {
 
 /* ========== v9: クラウド同期（Firebase Phase A — ログイン＋自分のデータのバックアップ/復元） ========== */
 
-const SYNC_KEYS_ARR = ['tasks', 'events', 'routines', 'calendars', 'boards', 'boardItems', 'sharedJoined', 'people', 'anniversaries', 'colorRules', 'packages', 'originNotes'];
+const SYNC_KEYS_ARR = ['tasks', 'events', 'routines', 'calendars', 'boards', 'boardItems', 'sharedJoined', 'people', 'anniversaries', 'annivFolders', 'colorRules', 'packages', 'originNotes'];
 const SYNC_KEYS_OBJ = ['notes', 'goals', 'sleep', 'periodNotes', 'dayLogs', 'peopleProfiles'];
 const SH_PREFIX = 's:'; // 共有カレンダー所属の calendarId は 's:招待コード'
 function isSharedCal(id) { return typeof id === 'string' && id.startsWith(SH_PREFIX); }
@@ -9053,6 +9099,79 @@ const ANNIV_ICONS = ['sparkles', 'heart', 'cake', 'party'];
 function annivIconName(a) { return (a && ANNIV_ICONS.includes(a.icon)) ? a.icon : 'sparkles'; }
 function annivOnDay(dateObj) { return db.anniversaries.find((a) => annivOccursOn(a, dateObj)) || null; }
 
+function annivFolder(id) {
+  return db.annivFolders.find(folder => folder.id === id);
+}
+
+function renderAnnivFolders(body) {
+  const current = annivFolder(ui.annivFolder);
+  if (!current && ui.annivFolder !== '') ui.annivFolder = null;
+  const matches = a => ui.annivFolder === null || (annivFolder(a.folderId)?.id || '') === ui.annivFolder;
+  const bar = el('div','anniv-folders');
+  const select = el('select');
+  select.setAttribute('aria-label','記念日のフォルダ');
+  select.add(new Option('すべての記念日','all'));
+  for (const folder of db.annivFolders) select.add(new Option(folder.name,folder.id));
+  select.add(new Option('未分類',''));
+  select.value = ui.annivFolder ?? 'all';
+  select.onchange = () => { ui.annivFolder = select.value === 'all' ? null : select.value; renderAnniv(); };
+  bar.append(select);
+  const editor = el('form','anniv-folder-edit');
+  editor.hidden = true;
+  const input = el('input');
+  input.placeholder = '例：誕生日';
+  input.setAttribute('aria-label','フォルダ名');
+  input.maxLength = 32;
+  input.required = true;
+  const submit = el('button','','保存');
+  const cancel = el('button','','閉じる');
+  cancel.type = 'button';
+  cancel.onclick = () => { editor.hidden = true; };
+  const remove = el('button','folder-remove','フォルダを解除');
+  remove.type = 'button';
+  remove.onclick = () => {
+    if (!confirm('フォルダを解除しますか？ 中の記念日は「未分類」に残ります。')) return;
+    db.anniversaries.filter(matches).forEach(a => { delete a.folderId; });
+    db.annivFolders = db.annivFolders.filter(folder => folder !== current);
+    ui.annivFolder = '';
+    save(); renderAnniv();
+  };
+  editor.append(input,submit,cancel,remove);
+  const open = (title,folder) => {
+    const button = el('button','',title);
+    button.type = 'button';
+    button.onclick = () => {
+      editor.hidden = false;
+      input.setCustomValidity('');
+      input.value = folder?.name || '';
+      remove.hidden = !folder;
+      submit.textContent = folder ? '保存' : '作成';
+      input.focus();
+      editor.onsubmit = e => {
+        e.preventDefault();
+        const name = input.value.trim();
+        if (!name || ['未分類','すべての記念日'].includes(name) ||
+            db.annivFolders.some(f => f !== folder && f.name === name)) {
+          input.setCustomValidity('別のフォルダ名を入力してください');
+          input.reportValidity();
+          return;
+        }
+        const target = folder || {id:newId('af')};
+        target.name = name;
+        if (!folder) db.annivFolders.push(target);
+        ui.annivFolder = target.id;
+        save(); renderAnniv();
+      };
+    };
+    bar.append(button);
+  };
+  input.oninput = () => input.setCustomValidity('');
+  open('＋ フォルダ');
+  if (current) open('編集',current);
+  body.append(bar,editor);
+  return db.anniversaries.filter(matches);
+}
+
 function renderAnniv() {
   const body = $('#anniv-body');
   body.textContent = '';
@@ -9065,10 +9184,11 @@ function renderAnniv() {
   notify.type = 'button';
   notify.addEventListener('click', () => { setScreen('settings'); $('#reminder-settings').closest('.acc')?.classList.add('is-open'); $('#reminder-settings').scrollIntoView({ block: 'center' }); });
   body.append(notify);
-  const due = TaskareReminders.due(db.anniversaries, todayKey());
+  const entries = renderAnnivFolders(body);
+  const due = TaskareReminders.due(entries, todayKey());
   if (due.length) body.append(el('p', 'reminder-today', due.map((a) => `${a.title}：${a.days ? `あと${a.days}日` : '今日'}`).join(' / ')));
 
-  const list = db.anniversaries
+  const list = entries
     .map((a) => ({ a, ...annivNext(a) }))
     .sort((x, y) => x.days - y.days);
   if (!list.length) {
@@ -9089,6 +9209,8 @@ function renderAnniv() {
     main.append(el('span', 'anniv-title', a.title));
     const sub = `${next.getFullYear()}年${next.getMonth() + 1}月${next.getDate()}日（${WD_JA[next.getDay()]}）・${REP_LABEL[rep]}${rep === 'yearly' && years ? `・${years}周年` : ''}`;
     main.append(el('span', 'anniv-sub', sub));
+    const folder = annivFolder(a.folderId);
+    if (folder && ui.annivFolder === null) main.append(el('span','anniv-folder-name',folder.name));
     if (a.memo) main.append(el('p', 'anniv-memo', a.memo));
     if (a.reminders?.length) main.append(el('span', 'anniv-sub', `通知：${a.reminders.map((n) => n ? `${n}日前` : '当日').join('・')}`));
     card.append(main);
@@ -9103,6 +9225,10 @@ function renderAnniv() {
 let annivEditing = null;
 function openAnnivSheet(a = null) {
   annivEditing = a;
+  const folder = $('#a-folder');
+  folder.replaceChildren(new Option('未分類',''));
+  db.annivFolders.forEach(f => folder.add(new Option(f.name,f.id)));
+  folder.value = annivFolder(a ? a.folderId : ui.annivFolder)?.id || '';
   $('#anniv-sheet-title').textContent = a ? '記念日を編集' : '記念日を追加';
   $('#a-title').value = a ? a.title : '';
   $('#a-memo').value = a?.memo || '';
@@ -9169,15 +9295,17 @@ $('#anniv-form').addEventListener('submit', (e) => {
   const repeat = holiday ? 'yearly' : $('#a-repeat').value;
   const reminders = [...document.querySelectorAll('#a-reminders input:checked')].map((input) => Number(input.value));
   const icon = getAnnivIconSel();
+  const folderId = $('#a-folder').value;
   const memo = $('#a-memo').value.trim();
   if (annivEditing) {
     annivEditing.title = title; annivEditing.date = date; annivEditing.repeat = repeat; annivEditing.icon = icon;
     annivEditing.holiday = holiday; annivEditing.reminders = reminders;
-    annivEditing.memo = memo;
+    annivEditing.memo = memo; annivEditing.folderId = folderId;
     delete annivEditing.yearly;
   } else {
-    db.anniversaries.push({ id: newId('a'), title, date, repeat, icon, holiday, reminders, memo });
+    db.anniversaries.push({ id: newId('a'), title, date, repeat, icon, holiday, reminders, memo, folderId });
   }
+  if (ui.annivFolder != null) ui.annivFolder = folderId;
   save();
   $('#anniv-scrim').hidden = true;
   scheduleReminderSync();

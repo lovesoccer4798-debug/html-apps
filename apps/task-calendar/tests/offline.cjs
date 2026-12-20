@@ -30,6 +30,8 @@ const { chromium } = require('playwright');
     assert.equal(await page.evaluate(() => APP_VERSION), version);
     assert.equal(await page.evaluate(async () => (await caches.match(new URL('assets/gallery.png', location.href))).status), 200);
     await page.locator('#tc-splash').waitFor({ state: 'hidden' });
+    await page.evaluate(() => openPerson('テスト'));
+    await page.waitForFunction(()=>document.querySelectorAll('.avatar-options img').length === 6, null, {timeout:3500});
     await page.evaluate(() => setScreen('settings'));
     await page.click('#design-open', { timeout: 3500 });
     await page.click('[data-setting="toggleAnimal"]', { timeout: 3500 });

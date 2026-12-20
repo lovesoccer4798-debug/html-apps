@@ -10,7 +10,7 @@ const FriendPoll = (() => {
   const expired = s => fromKey(s.key).getTime() + s.startMin * 60000 <= Date.now();
   const validSlot = s => s && typeof s.key === 'string' && /^\d{4}-\d\d-\d\d$/.test(s.key) &&
     toKey(fromKey(s.key)) === s.key && Number.isInteger(s.startMin) && s.startMin >= 0 &&
-    [30,60,90].includes(s.durMin) && s.startMin + s.durMin <= 1440;
+    Number.isInteger(s.durMin) && s.durMin >= 15 && s.durMin <= 720 && s.startMin + s.durMin <= 1440;
   const validName = v => typeof v === 'string' && v.trim().length > 0 && v.length <= 30;
   const nameKey = v => v.normalize('NFKC').trim().toLowerCase();
   const validPicks = (p, picks) => Array.isArray(picks) && picks.length <= (p.multi ? p.slots.length : 1) &&
@@ -31,7 +31,7 @@ const FriendPoll = (() => {
     if (d.status === 'open' || d.status === 'closed') return null;
     const a = d.picked;
     check(d.status === 'picked' && validName(a?.name) && validPicks(p, a.picks), '形式が正しくない回答があります。');
-    return { name:a.name, picks:a.picks };
+    return { name:a.name, picks:a.picks, note:typeof a.note === 'string' ? a.note.slice(0,200).trim() : '' };
   }
   async function create(title, limit, multi, slots) {
     check(fbReady && fbUser, '発行には「設定」からログインしてください。');
@@ -57,8 +57,9 @@ const FriendPoll = (() => {
     const seats = await Promise.all(Array.from({length:p.limit}, (_,i) => get(ref(code,i))));
     return {p, answers:seats.map(s => readAnswer(p,s)).filter(Boolean)};
   }
-  async function submit(code, name, picks, previous = -1) {
+  async function submit(code, name, picks, note, previous = -1) {
     let attempted = -1;
+    check(note.length <= 200, '備考は200文字以内で入力してください。');
     check(validName(name), 'ニックネームを入力してください。');
     return firebase.firestore().runTransaction(async tx => {
       const p = readPoll(await tx.get(ref(code)));
@@ -71,13 +72,13 @@ const FriendPoll = (() => {
       const index = answers.indexOf(null);
       check(index >= 0, '募集人数に達しました。');
       attempted = index;
-      tx.update(ref(code,index), {status:'picked', picked:{name:name.trim(), picks}});
+      tx.update(ref(code,index), {status:'picked', picked:{name:name.trim(), picks, note}});
     }).catch(async err => {
       // A concurrent write can trigger the one-shot rule before the SDK retries.
       if (err.code !== 'permission-denied' || attempted <= previous) throw err;
       const current = (await ref(code,attempted).get({source:'server'})).data();
       if (current?.status !== 'picked' && current?.status !== 'closed') throw err;
-      return submit(code,name,picks,attempted);
+      return submit(code,name,picks,note,attempted);
     });
   }
   async function close(code, selected) {
@@ -150,7 +151,7 @@ const FriendPoll = (() => {
     if (slots.length) {
       content.append(field('予定名',title),row,el('strong','','候補日時'));
       for (const s of slots) content.append(el('div','friend-time',label(s)));
-      content.append(hint('リンクを知る全員に予定名・日時・ニックネームと回答が表示されます。投票だけでは予定は確定せず、メールも送りません。'));
+      content.append(hint('リンクを知る全員に予定名・日時・ニックネーム・回答・備考が表示されます。投票だけでは予定は確定せず、メールも送りません。'));
       content.append(button('調整リンクを発行',async () => {
         const code = await create(title.value.trim(), Number(limit.value), mode.value === 'multi', slots);
         if (token === generation) await show(code,true);
@@ -191,6 +192,11 @@ const FriendPoll = (() => {
       const scroll = el('div','friend-table');
       scroll.append(table);
       box.append(scroll);
+      for (const a of answers.filter(answer => answer.note)) {
+        const note = el('p','friend-note');
+        note.append(el('strong','',a.name), el('span','',a.note));
+        box.append(note);
+      }
     }
     return box;
   }
@@ -218,12 +224,16 @@ const FriendPoll = (() => {
     none.onchange = () => { if (none.checked) options.forEach(o => { o.checked = false; }); };
     const unavailable = el('label','friend-choice');
     unavailable.append(none,'今回はどれも難しい');
-    content.append(unavailable,hint('ニックネームと○×は、リンクを知る全員に見えます。回答は1人1回で、送信後は変更できません。'));
+    const note = el('textarea');
+    note.maxLength = 200;
+    note.rows = 2;
+    note.placeholder = '例：金曜は19時から参加できます';
+    content.append(unavailable,field('備考（任意・200文字まで）',note),hint('ニックネーム・○×・備考は、リンクを知る全員に見えます。回答は1人1回で、送信後は変更できません。'));
     content.append(button('回答を送る', async () => {
       const picks = options.flatMap((o,i) => o.checked ? [i] : []);
       check(picks.length || none.checked, '参加できる日時か「今回はどれも難しい」を選んでください。');
       const token = generation;
-      await submit(code,input.value,picks);
+      await submit(code,input.value,picks,note.value.trim());
       if (token === generation) await show(code,false,true);
     },'cta'));
   }
@@ -247,7 +257,7 @@ const FriendPoll = (() => {
     };
     const row = el('div','friend-row');
     const intro = '「'+p.title+'」の日程を調整中です。参加できる日時を'+(p.multi ? 'すべて' : '1つ')+'選んでください。';
-    row.append(button('リンクをコピー',()=>copy(url)),button('案内文をコピー',()=>copy([intro,...p.slots.map(label),'ニックネームと回答はみんなに表示されます。',url].join('\n'))));
+    row.append(button('リンクをコピー',()=>copy(url)),button('案内文をコピー',()=>copy([intro,...p.slots.map(label),'ニックネーム・回答・備考はみんなに表示されます。',url].join('\n'))));
     content.append(field('共有リンク',urlField),row);
     if (p.status !== 'poll') return;
     const select = el('select');

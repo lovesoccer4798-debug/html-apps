@@ -53,6 +53,9 @@ async function setup() {
   return { store, storage, sent, events, calls, mock, api, create, process, restore: () => { globalThis.fetch = original; } };
 }
 test('validation rejects malformed dates, past slots, headers and unavailable in-person option', () => {
+  const long = durMin => validateOffer({ ...data(), slots: [{ ...data().slots[0], durMin }] });
+  assert.equal(long(300).slots[0].durMin, 300);
+  assert.throws(() => long(721));
   assert.throws(() => validateOffer({ ...data(), slots: [{ key: '2027-02-30', startMin: 0, durMin: 60 }] }));
   assert.throws(() => validateOffer({ ...data(), slots: [{ key: '2020-01-01', startMin: 0, durMin: 60 }] }));
   const offer = { ...validateOffer(data()), status: 'open', expiresAt: Date.now() + DAY };
