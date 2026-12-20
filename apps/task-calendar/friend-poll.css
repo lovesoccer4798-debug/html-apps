@@ -42,3 +42,8 @@
 .sched-limit { font: inherit; font-size: 16px; padding: 6px; border-radius: 8px; background: var(--tc-bg); color: var(--tc-ink); }
 .sched-row:first-of-type .seg { display: flex; width: 100%; }
 .sched-row:first-of-type .seg-btn { flex: 1; white-space: nowrap; padding: 8px 2px; }
+.friend-header h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.friend-back { min-width: 44px; min-height: 44px; color: var(--tc-accent); font-weight: 600; }
+.friend-notice:not(:empty) { top: 64px; bottom: auto; z-index: 1; margin-bottom: 10px; color: var(--tc-ink); background: var(--tc-surface2); }
+.friend-preview summary { cursor: pointer; padding: 6px 0; font-weight: 600; color: var(--tc-accent); }
+.friend-preview textarea { margin-top: 4px; }

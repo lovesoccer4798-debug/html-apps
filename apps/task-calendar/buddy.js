@@ -2,16 +2,29 @@
   'use strict';
   const KEY = 'taskare-buddy-v1';
   const presets = [['moco', 'もこ', 'ミントの相棒'], ['stella', 'ステラ', '星の相棒'], ['poco', 'ぽこ', '灯りの相棒']];
-  const faq = [
-    ['予定を追加したい', 'カレンダーの「＋」から予定を追加できます。日時やメモを入力して保存してください。', '予定 カレンダー 追加 登録'],
-    ['タイマーを使いたい', '「今日」のタスクにある再生ボタンからタイマーを開けます。所要時間なしのタスクでも時間を選んだり、カウントアップを使えます。', 'タイマー 時間 集中 計測'],
-    ['日程候補のリンクを送りたい', 'メニューの「スケジュール調整」で空き時間を最大5つ選べます。「自動案内リンク」はGoogle追加連携が必要です。発行後は案内文とリンクをまとめてコピーできます。', '日程 調整 候補 リンク メール Gmail'],
-    ['プロフィールを探したい', 'プロフィール帳の検索欄で名前やメモから探せます。お気に入りやグループも使えます。', 'プロフィール 人 検索 グループ お気に入り'],
-    ['デザインを変えたい', '設定の「デザイン」から選べます。ライト・ダークの切替は画面上部から行えます。', '設定 デザイン 配色 テーマ ダーク ライト'],
-    ['大切なことを見返したい', '「原点ノート」に、大切にする言葉と理由、やめたい行動や参考リンクを残せます。', '原点 ノート 言葉 習慣'],
-    ['Buddyは何を見ている？', '会話に入力した内容とBuddyの名前・呼ばれ方・口調だけです。予定・日記・プロフィールや画像は自動で読みません。予定の操作やメール送信もしません。', '安全 個人情報 AI データ プライバシー'],
-    ['少し元気がほしい', 'ここまでおつかれさま。今日は、ひとつできたことを思い出すだけでも十分。急がず、今できそうな小さな一歩からで大丈夫。', '元気 疲れ 応援 励まし'],
-  ];
+  class ChatNotice extends Error {}
+  const normalize = value => value.normalize('NFKC').toLowerCase().trim();
+  function localReply(input, guide) {
+    const q = normalize(input);
+    const topics = [
+      [/発行.*(進ま|できな|止ま|反応)/, '調整リンクの発行'],
+      [/発行した|調整.*履歴|リンク.*戻/, '発行した友達'],
+      [/備考|回答.*見/, '友達の回答'], [/友達|友だち|日程調整|調整リンク/, '友達と調整'],
+      [/自由枠|120分|5時間/, '5時間'], [/複数月|コピー/, '同じ予定'],
+      [/記念日|誕生日|フォルダ/, '誕生日を'], [/アイコン|プロフ.*写真/, 'プロフィールの頭文字'],
+      [/デザイン|着せ替え|すりガラス/, '色やデザイン'], [/日記|音声/, '音声で日記'],
+      [/タイマー/, 'タイマーの使い方'], [/バディ|buddy/, 'Buddyの会話'],
+    ];
+    const topic = topics.find(([pattern]) => pattern.test(q));
+    const match = guide.find(([title]) => normalize(title).includes(normalize(topic?.[1] || q)));
+    if (match && (topic || q.length > 1)) return match[1];
+    if (/元気|応援/.test(q)) return '今日できたことを一つ、思い出してみよう。小さなことでも大丈夫だよ。';
+    if (/おはよう|こんにちは|こんばんは|やっほ/.test(q)) return 'こんにちは！ 今日はどんな一日になりそう？';
+    if (/疲れ|つかれ|しんど|頑張った|がんばった/.test(q)) return '今日もおつかれさま。ひと息ついたら、今日できたことを一つだけ思い出してみよう。';
+    if (/ありがと/.test(q)) return 'どういたしまして。またいつでも声をかけてね。';
+    if (/おやすみ/.test(q)) return 'おやすみなさい。ゆっくり休んでね。';
+    return '端末内では挨拶と、TaskAREの使い方に短く答えられます。「友達と調整」「日記」「タイマー」など、気になる言葉を送ってみてね。';
+  }
   const defaults = { enabled: false, avatar: 'moco', name: 'もこ', nickname: '', tone: 'gentle', motion: true, x: 0, y: 0.65, image: '' };
   const text = (tag, value, cls) => { const e = document.createElement(tag); if (value) e.textContent = value; if (cls) e.className = cls; return e; };
   const btn = (label, action, cls = 'cta ghost') => { const b = text('button', label, cls); b.type = 'button'; b.addEventListener('click', action); return b; };
@@ -28,6 +41,8 @@
   function init(options) {
     if (['booking', 'meet', 'profwrite'].some(key => new URLSearchParams(location.search).has(key))) return;
     const container = document.getElementById('buddy-settings'); if (!container) return;
+    const faq = (options.guide || []).flatMap(([category,items]) => items.map(item =>
+      [item.q, item.a, item.more || '', category]));
     let prefs = load(), history = [], uid = options.getUser()?.uid || null, consent = false, controller = null, serial = 0;
     let dragging = null, moved = false, tab = 'faq';
     const launcher = btn('', () => { if (!moved) open(); }, 'buddy-launcher');
@@ -46,17 +61,21 @@
     const search = document.createElement('input'); search.type = 'search'; search.placeholder = '使い方を検索'; search.setAttribute('aria-label', 'TaskAREの使い方を検索');
     const answers = text('div', '', 'buddy-answers'); faqPane.append(search, answers); dialog.append(faqPane);
     const chatPane = text('section', '', 'buddy-chat'); chatPane.hidden = true;
-    const disclosure = text('p', '会話の入力と、この会話の履歴・名前・呼ばれ方・口調をCloudflareのAIへ送ります。日記や予定、画像は送りません。AIは間違うことがあります。', 'hint');
+    const disclosure = text('p', '通常は端末内で挨拶や使い方に答えます。AI会話では、入力文・直近のAI会話・名前・呼ばれ方・口調をCloudflareに送ります。日記や予定は読みません。', 'hint');
     const agreeLabel = text('label', '', 'buddy-check'), agree = document.createElement('input'); agree.type = 'checkbox';
     agreeLabel.append(agree, text('span', '内容を確認して、この会話の外部送信に同意する'));
-    agree.addEventListener('change', () => { consent = agree.checked; if (!consent) cancel(); });
+    agree.addEventListener('change', () => {
+      consent = agree.checked;
+      if (!consent) cancel();
+      modeNotice();
+    });
     const log = text('div', '', 'buddy-log'); log.setAttribute('role', 'log'); log.setAttribute('aria-live', 'polite'); log.setAttribute('aria-label', 'Buddyとの会話');
-    const notice = text('p', '', 'hint'); notice.setAttribute('role', 'status');
-    const form = document.createElement('form'), input = document.createElement('textarea'); input.rows = 3; input.maxLength = 1000; input.required = true;
+    const notice = text('p', '', 'buddy-status'); notice.setAttribute('role', 'status');
+    const form = document.createElement('form'), input = document.createElement('textarea'); input.rows = 3; input.maxLength = 1000; input.required = true; form.noValidate = true;
     input.placeholder = '今日はこんな気分…'; input.setAttribute('aria-label', 'Buddyへのメッセージ');
     const send = text('button', '送信', 'cta'); send.type = 'submit';
     const clear = btn('会話を消去', () => { cancel(); history = []; log.replaceChildren(); input.value = ''; notice.textContent = '会話を消去しました'; });
-    form.append(input, send, clear); chatPane.append(disclosure, agreeLabel, log, notice, form); dialog.append(chatPane);
+    form.append(input, notice, send, clear); chatPane.append(disclosure, agreeLabel, log, form); dialog.append(chatPane);
     document.body.append(launcher, dialog);
     function source() { return prefs.avatar === 'custom' && prefs.image ? prefs.image : `assets/buddy-${prefs.avatar === 'custom' ? 'moco' : prefs.avatar}.png`; }
     function store(next) {
@@ -75,51 +94,87 @@
       launcher.dataset.motion = String(prefs.motion); launcher.hidden = !prefs.enabled;
       if (!prefs.enabled && dialog.open) dialog.close(); position();
     }
+    function modeNotice() {
+      if (controller) return;
+      notice.textContent = !consent ? '端末内の応答 · 外部送信なし' :
+        !options.getUser() ? 'AI会話には管理者本人のGoogleログインが必要です。' :
+        !options.apiUrl() ? 'AI会話は未接続です。同意を外すと端末内で返信します。' :
+        'AI会話 · 送信は5秒間隔、1日最大30回。閉じると履歴が消えます。';
+    }
     function identity() {
       const next = options.getUser()?.uid || null;
-      if (uid !== next) { uid = next; cancel(); history = []; consent = false; agree.checked = false; log.replaceChildren(); input.value = ''; }
+      if (uid === next) return false;
+      const signingIn = !uid && !!next;
+      uid = next; cancel(); history = []; consent = false; agree.checked = false; log.replaceChildren();
+      if (!signingIn) input.value = '';
+      notice.textContent = 'ログイン状態が変わりました。送信先を確認してもう一度お試しください。';
+      return true;
     }
-    function cancel() { serial++; controller?.abort(); controller = null; send.disabled = false; }
+    function cancel() { serial++; controller?.abort(); controller = null; send.disabled = false; input.readOnly = false; send.textContent = '送信'; }
     function showTab(value) {
       tab = value; faqPane.hidden = value !== 'faq'; chatPane.hidden = value !== 'chat';
       faqTab.setAttribute('aria-pressed', String(value === 'faq')); chatTab.setAttribute('aria-pressed', String(value === 'chat'));
-      if (value === 'chat') notice.textContent = !options.apiUrl() ? 'AI会話は公開準備中です。検索・よくある質問は今すぐ使えます。' : '会話はこの画面を閉じると消えます。無料上限に達すると停止します。';
+      if (value === 'chat') modeNotice();
     }
     function open() { identity(); if (!dialog.open) { refresh(); dialog.showModal(); showTab(tab); } }
     dialog.addEventListener('close', () => { cancel(); history = []; log.replaceChildren(); input.value = ''; consent = false; agree.checked = false; launcher.focus(); });
     function renderFaq() {
       const q = search.value.normalize('NFKC').toLocaleLowerCase().trim(); answers.replaceChildren();
-      const matches = faq.filter(row => row.join(' ').normalize('NFKC').toLocaleLowerCase().includes(q));
-      for (const [title, answer] of matches) {
-        const detail = document.createElement('details'); detail.append(text('summary', title), text('p', answer), text('small', 'TaskAREの用意した回答')); answers.append(detail);
+      const matches = faq.filter(row => q.split(/\s+/).every(term => normalize(row.join(' ')).includes(term)));
+      for (const [title, answer, more] of matches) {
+        const detail = document.createElement('details'); detail.append(text('summary', title), text('p', [answer,more].filter(Boolean).join(' ')), text('small', 'TaskAREの使い方')); answers.append(detail);
       }
       if (!matches.length) answers.append(text('p', '見つかりませんでした。別の言葉で検索してみてください。'));
     }
     search.addEventListener('input', e => { if (!e.isComposing) renderFaq(); }); search.addEventListener('compositionend', renderFaq);
-    function message(role, content) { const p = text('p', '', `buddy-message ${role}`); p.append(text('small', role === 'user' ? (prefs.nickname || 'あなた') : `${prefs.name || 'Buddy'}・AI回答`), text('span', content)); log.append(p); log.scrollTop = log.scrollHeight; }
+    function message(role, content, source = 'AI回答') { const p = text('p', '', `buddy-message ${role}`); p.append(text('small', role === 'user' ? (prefs.nickname || 'あなた') : `${prefs.name || 'Buddy'}・${source}`), text('span', content)); log.append(p); log.scrollTop = log.scrollHeight; }
     form.addEventListener('submit', async e => {
-      e.preventDefault(); identity(); const content = input.value.trim(); if (!content || controller) return;
-      if (!consent) { notice.textContent = '外部送信への同意が必要です。'; return; }
+      e.preventDefault();
+      if (identity() || controller) return;
+      const content = input.value.trim();
+      if (!content) { notice.textContent = 'メッセージを入力してください。'; input.focus(); return; }
+      if (!consent) {
+        message('user',content); message('assistant',localReply(content,faq),'端末内');
+        while (log.children.length > 8) log.firstChild.remove();
+        input.value = ''; input.blur(); modeNotice();
+        log.scrollIntoView({block:'nearest'});
+        return;
+      }
       const user = options.getUser(); if (!user) { notice.textContent = 'TaskAREにGoogleログインしてください。'; return; }
       let url;
       try { url = new URL(options.apiUrl()); if (url.protocol !== 'https:' || url.pathname !== '/' || url.search || url.hash || url.username || url.password) throw new Error(); }
       catch { notice.textContent = 'AI会話は未接続です。検索・よくある質問をご利用ください。'; return; }
       const requestId = ++serial; controller = new AbortController(); const activeController = controller, signal = controller.signal;
-      const timeout = setTimeout(() => activeController.abort(), 25000); send.disabled = true; notice.textContent = '考えています…';
+      const timeout = setTimeout(() => activeController.abort(), 35000);
+      send.disabled = true; input.readOnly = true; send.textContent = '送信中…';
+      notice.textContent = 'ログインを確認中…';
+      const stopped = new Promise((_, reject) => signal.addEventListener('abort',
+        () => reject(new DOMException('Stopped','AbortError')), {once:true}));
       const messages = [...history, { role: 'user', content }].slice(-7);
       try {
-        const token = await user.getIdToken(); identity(); if (requestId !== serial || signal.aborted) return;
+        const token = await Promise.race([user.getIdToken(),stopped]);
+        identity(); if (requestId !== serial || signal.aborted) return;
+        notice.textContent = 'AIが考えています…';
         const response = await fetch(url.origin + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
           body: JSON.stringify({ messages, name: prefs.name, nickname: prefs.nickname, tone: prefs.tone, consent: true }), signal, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
+        identity(); if (requestId !== serial) return;
+        if (!response.ok) throw new ChatNotice(response.status === 429 ? '無料の利用上限または送信間隔の制限です。時間をおいてお試しください。' : response.status === 401 || response.status === 403 ? '本人のGoogleログインを確認してください。' : 'AIを利用できません。検索・よくある質問は引き続き使えます。');
         const data = await response.json(); identity(); if (requestId !== serial) return;
-        if (!response.ok) throw new Error(response.status === 429 ? '無料の利用上限または送信間隔の制限です。時間をおいてお試しください。' : response.status === 401 || response.status === 403 ? '本人のGoogleログインを確認してください。' : 'AIを利用できません。検索・よくある質問は引き続き使えます。');
-        if (typeof data.reply !== 'string' || !data.reply.trim()) throw new Error('回答を受け取れませんでした。');
+        if (typeof data.reply !== 'string' || !data.reply.trim()) throw new ChatNotice('回答を受け取れませんでした。');
         history = [...messages, { role: 'assistant', content: data.reply.slice(0, 2000) }].slice(-8);
         message('user', content); message('assistant', data.reply.slice(0, 2000));
         while (log.children.length > 8) log.firstChild.remove();
-        input.value = ''; notice.textContent = 'AI回答です。大事なことは確認してください。';
-      } catch (err) { if (requestId === serial) notice.textContent = err.name === 'AbortError' ? '通信を停止しました。自動では再送しません。' : err.message; }
-      finally { clearTimeout(timeout); if (requestId === serial) { controller = null; send.disabled = false; } }
+        input.value = ''; input.blur(); notice.textContent = 'AI回答です。大事なことは確認してください。';
+        log.scrollIntoView({block:'nearest'});
+      } catch (err) {
+        if (requestId !== serial) return;
+        const reason = signal.aborted ? '応答がありません。自動再送はしません。' :
+          err instanceof ChatNotice ? err.message : '接続できませんでした。通信とログインを確認してください。';
+        notice.textContent = reason + ' 同意を外すと端末内で返信します。';
+      } finally {
+        clearTimeout(timeout);
+        if (requestId === serial) { controller = null; send.disabled = false; input.readOnly = false; send.textContent = '送信'; }
+      }
     });
     launcher.addEventListener('pointerdown', e => {
       if (e.button !== 0) return; moved = false; dragging = { id: e.pointerId, x: e.clientX, y: e.clientY, left: launcher.offsetLeft, top: launcher.offsetTop };
