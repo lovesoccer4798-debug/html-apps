@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
     const name = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
     const file = path.resolve(root, '.' + (name === '/' ? '/index.html' : name));
     if (!file.startsWith(root + '/') || !fs.existsSync(file) || !fs.statSync(file).isFile()) { response.writeHead(404).end(); return; }
-    const types = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+    const types = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
     response.setHeader('Content-Type', types[path.extname(file)] || 'application/octet-stream');
     fs.createReadStream(file).pipe(response);
   });
@@ -30,6 +30,15 @@ const { chromium } = require('playwright');
     assert.equal(await page.evaluate(() => APP_VERSION), version);
     assert.equal(await page.evaluate(async () => (await caches.match(new URL('assets/gallery.png', location.href))).status), 200);
     await page.locator('#tc-splash').waitFor({ state: 'hidden' });
+    assert.equal(await page.evaluate(async () => {
+      const scenes = PALETTES.filter(p => p.image);
+      await Promise.all(scenes.map(async p => {
+        const image = new Image();
+        image.src = 'assets/scene-' + p.id + '.webp';
+        await image.decode();
+      }));
+      return scenes.length;
+    }), 8);
     await page.evaluate(() => openPerson('テスト'));
     await page.waitForFunction(()=>document.querySelectorAll('.avatar-options img').length === 6, null, {timeout:3500});
     await page.evaluate(() => setScreen('settings'));

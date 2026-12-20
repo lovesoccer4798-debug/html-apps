@@ -1,0 +1,99 @@
+#focus:is([data-timer=bubbles],[data-timer=koi],[data-timer=signal],[data-timer=pudding]) {
+  isolation: isolate; overflow: hidden; color: var(--dial-ink);
+  --tc-ink: var(--dial-ink); --tc-ink2: var(--dial-ink); --tc-ink3: var(--dial-ink);
+  --tc-line: color-mix(in srgb, currentColor 28%, transparent);
+}
+#focus[data-timer=bubbles] {
+  --dial-ink: #244266; --dial-accent: #335b90; --dial-ground: #f6faff;
+  background: radial-gradient(ellipse at 0 57%, #a5f7ed, transparent 61%),
+    radial-gradient(ellipse at 96% 75%, #ffd9e8, transparent 57%), linear-gradient(#c9e2ff, #c1b7fa 57%, #fcf5ed);
+}
+#focus[data-timer=koi] {
+  --dial-ink: #fff2d7; --dial-accent: #e9c18c; --dial-ground: #123b40;
+  background: radial-gradient(ellipse at 32% 60%, #24595a, transparent 65%), linear-gradient(#102f39, #06202d);
+}
+#focus[data-timer=signal] {
+  --dial-ink: #efeee9; --dial-accent: #ffad60; --dial-ground: #211e1b;
+  background: radial-gradient(ellipse at center, #323338, #18191d 76%);
+}
+#focus[data-timer=pudding] {
+  --dial-ink: #67381e; --dial-accent: #904422; --dial-ground: #fff9e8;
+  background: linear-gradient(#fff0d7, transparent 35% 68%, #ffeace),
+    repeating-linear-gradient(0deg, #d17a3210 0 14px, transparent 14px 28px),
+    repeating-linear-gradient(90deg, #d17a3210 0 14px, transparent 14px 28px), #fff7e6;
+}
+#focus:has(.scene-arc,.scene-meter) :is(.focus-plus,.f-btn,.focus-link) {
+  border: 1px solid var(--tc-line); color: var(--dial-ink); background: #ffffff14;
+  box-shadow: inset 0 1px 0 #ffffff47; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+#focus:has(.scene-arc,.scene-meter) .f-main { color: var(--dial-ground); background: var(--dial-accent); }
+#focus:has(.scene-arc,.scene-meter) .fa-task {
+  max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center;
+}
+#focus:has(.scene-arc,.scene-meter) .focus-art { width: min(84vw, 352px, 46dvh); text-align: center; }
+#focus:has(.scene-arc,.scene-meter) .fa-time { font-size: min(13.5vw, 58px, 7.5dvh); letter-spacing: -.055em; }
+#focus:has(.scene-arc,.scene-meter) .fa-set { margin-top: 7px; letter-spacing: .08em; }
+.scene-face { position: relative; width: 100%; aspect-ratio: 1; display: grid; align-content: center; border-radius: 50%; }
+.scene-arc,.pond { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scene-arc { transform: rotate(-90deg); color: var(--dial-accent); }
+.scene-arc circle:last-child { stroke-dashoffset: calc(1 - var(--remaining)); }
+.orb {
+  border: 1px solid #fff9; border-radius: 50%; aspect-ratio: 1;
+  background: radial-gradient(circle at 21% 23%, #fffc 0 1%, transparent 2.5%),
+    radial-gradient(circle at 49% 50%, #fff2 48%, #ffffff54 61%, transparent 69%),
+    conic-gradient(from 25deg, #ffffff52, #e3caff4f, #acfaff8f, #fff9bc77, #ffb6e247, #c9f2ff99, #ffffff52);
+  box-shadow: inset 2px 4px 5px #ffffffe0, inset -4px -8px 10px #ad9be973, inset 4px -3px 4px #ffeff8, 0 10px 22px #657ab320;
+}
+.orb::before,.orb::after {
+  content: ''; position: absolute; border-radius: 100%; inset: 6%; transform: rotate(-33deg);
+  background: radial-gradient(ellipse 32% 8% at 50% 3%, #fff, transparent);
+}
+.orb::after { transform: rotate(152deg); opacity: .75; }
+.sky { position: absolute; inset: 0; pointer-events: none; z-index: -1; overflow: hidden; max-width: 720px; margin: auto; }
+.sky i { position: absolute; animation: drift 8s ease-in-out infinite alternate; }
+.sky i:nth-child(even) { animation-duration: 11s; animation-direction: alternate-reverse; }
+.scene-face.orb {
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  animation: hover-orb 6s ease-in-out infinite alternate;
+}
+.scene-face.orb .scene-arc { color: #fff; filter: drop-shadow(0 1px 2px #435d8977); }
+@keyframes drift { from { transform: translate(-9%, 18%); } to { transform: translate(21%, -65%); } }
+@keyframes hover-orb { to { transform: translateY(-7px); } }
+.pond { overflow: visible; }
+.shoal { transform-origin: center; animation: pond-lap 46s linear infinite; }
+@keyframes pond-lap { to { transform: rotate(360deg); } }
+.pond + .scene-arc { inset: 15%; width: 70%; height: 70%; }
+.scene-meter { width: 65%; height: 7px; margin: 18px auto 0; background: #dcad753f; border-radius: 20px; overflow: hidden; }
+.scene-meter i { display: block; background: var(--dial-accent); width: 100%; height: 100%; transform-origin: left; transform: scaleX(var(--remaining)); }
+.flan { width: 86%; overflow: visible; margin-bottom: 10px; }
+.wobble { transform-origin: 50% 80%; animation: custard 5s ease-in-out infinite; }
+@keyframes custard { 0%,78%,100% { transform: none; } 84% { transform: skewX(-4deg) scaleY(.96); } 92% { transform: skewX(3deg); } }
+.receiver {
+  width: 100%; padding: 6%; border-radius: 18px; color: #deddd7;
+  background: repeating-linear-gradient(#ffffff04 0 1px, transparent 1px 3px), linear-gradient(155deg,#46474b,#292b30);
+  box-shadow: 0 20px 25px #0005, inset 0 1px 1px #fff7, inset 0 -3px 2px #0007, 0 0 0 1px #101011;
+}
+.receiver-head,.ticks { display: flex; align-items: center; gap: 8px; font: bold 10px/1.4 monospace; letter-spacing: .13em; }
+.receiver-head i { width: 7px; height: 7px; border-radius: 50%; background: #ffa75b; box-shadow: 0 0 8px #e67525; }
+.receiver-head span { margin-left: auto; color: #b9bbbf; }
+.display {
+  margin: 14px 0 8px; padding: 9% 6%; border-radius: 7px; background: linear-gradient(165deg,#2a2521,#151313 46%);
+  color: #ffb967; text-shadow: 0 0 13px #ff7b3466; box-shadow: inset 0 3px 7px #000, 0 1px 1px #fff4;
+}
+.display .scene-meter {
+  width: 100%; height: 18px; border-radius: 0; background: #412d21;
+  mask-image: repeating-linear-gradient(90deg, black 0 1.65%, transparent 1.65% 2.5%);
+}
+.display .scene-meter i { background: linear-gradient(90deg,#ffcd76,#ff8a39 80%,#f75839); }
+.ticks { justify-content: space-between; padding: 0 4%; font-size: 9px; }
+#focus:is(.is-paused,.is-finished) #focus-art :is(.orb,.shoal,.wobble) { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  #focus-art :is(.orb,.shoal,.wobble) { animation: none; }
+}
+@media (orientation: landscape) and (max-height: 640px) {
+  #focus:has(.scene-arc,.scene-meter) .focus-art { width: min(40vw, 53dvh); }
+  #focus:has(.scene-arc,.scene-meter) .fa-task { margin-top: 4px; font-size: 12px; }
+  #focus:has(.scene-arc,.scene-meter) .fa-set { font-size: 9px; }
+  .display .scene-meter { margin-top: 8px; height: 9px; }
+  .receiver-head,.ticks { font-size: 7px; }
+}

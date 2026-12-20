@@ -42,11 +42,15 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v120';
+const APP_VERSION = 'v121';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
 const TIMER_STYLES = [
+  { id: 'bubbles', name: 'シャボン日和', sub: '虹色に揺れるすりガラスの泡' },
+  { id: 'koi', name: '花筏', sub: '花びらの浮かぶ池を泳ぐ錦鯉' },
+  { id: 'signal', name: 'スタジオ 01', sub: '琥珀色のレベルメーター' },
+  { id: 'pudding', name: '喫茶プリン', sub: 'さくらんぼと小さなごほうび' },
   { id: 'cosmos', name: '銀河航行', sub: 'Stellar Voyage' },
   { id: 'woodland', name: '森の深呼吸', sub: 'Forest Breathing' },
   { id: 'aquarium', name: 'アクアリウム', sub: 'Aquarium' },
@@ -65,6 +69,7 @@ function timerStyleId() { return db.settings.timerStyle || ''; }
 
 // 各デザインの中身（見た目だけ。時間の値は updateFocusArt が毎回書き込む）
 const TIMER_ART = {
+  ...FOCUS_SCENES,
   cosmos: `<div class="fa fa-aquarium"><span class="fa-time mono">--:--</span><span class="fa-set mono"></span><div class="aq-track" aria-hidden="true"><span class="aq-fill"></span></div><div class="fa-task"></div></div>`,
   woodland: `<div class="fa fa-aquarium"><span class="fa-time mono">--:--</span><span class="fa-set mono"></span><div class="aq-track" aria-hidden="true"><span class="aq-fill"></span></div><div class="fa-task"></div></div>`,
   aquarium: `<div class="fa fa-aquarium"><span class="fa-time mono">--:--</span><span class="fa-set mono"></span><div class="aq-track" aria-hidden="true"><span class="aq-fill"></span></div><div class="fa-task"></div></div>`,
@@ -699,7 +704,18 @@ function applyStyle() { // スタイル変更（まる/カクカク/くっきり
   document.documentElement.dataset.style = ['square', 'crisp'].includes(s) ? s : 'round';
 }
 // 配色テーマ（着せ替え）。未指定＝デフォルト（今のデザイン）。トークンの値だけ差し替える
+function illustratedPalette(id, name, sub, bg, accent, night, moonlight) {
+  return { id, name, sub, bg, accent, night, moonlight, image: `url("./assets/scene-${id}.webp")` };
+}
 const PALETTES = [
+  illustratedPalette('sakura', '春・桜日和', '公園の桜と夜の灯り', '#f9edf2', '#a03d62', '#201c37', '#ffbcd2'),
+  illustratedPalette('seasalt', '夏・波打ち際', 'スイカと遠い花火', '#e2f6fa', '#00667a', '#09203e', '#79e1ed'),
+  illustratedPalette('momiji', '秋・もみじ橋', '紅葉と池の錦鯉', '#ffefda', '#9a4021', '#2b1b26', '#ffb87b'),
+  illustratedPalette('yukinko', '冬・雪だるま', '赤いマフラーと小鳥', '#edf4ff', '#a92e43', '#152341', '#ffb2b8'),
+  illustratedPalette('fuurin', '風・風鈴の音', '縁側の朝顔と月', '#e5f4f8', '#1c5e97', '#102844', '#8ee5df'),
+  illustratedPalette('komorebi', '林・梟のすみか', '木漏れ日と蛍', '#eef5e4', '#306340', '#092725', '#b6e79c'),
+  illustratedPalette('hinoko', '火・火の島', '小さなキツネと火山', '#ffece4', '#a03924', '#2f1a28', '#ffad7c'),
+  illustratedPalette('yamabiko', '山・湖畔の富士', '朝焼けと天の川', '#e9effb', '#3c5289', '#131d3d', '#b7cbff'),
   { id: 'waterglass', name: '水彩ガラス', sub: 'アクセントに連動', glass: true, bg: 'linear-gradient(135deg, #eefaff, var(--tc-accent), #f1dcff)', surface: '#ffffff94', accent: 'var(--tc-accent)', line: '#ffffff99' },
   { id: 'polar', name: '極光', sub: 'Polar Veil', glass: true, bg: 'linear-gradient(120deg, #39ddff, #957aff, #ff79cc)', surface: '#ffffffad', accent: '#5140ad', line: '#b1b6da' },
   { id: 'pearl', name: '桃のしずく', sub: 'Peach Pearl', glass: true, bg: 'linear-gradient(120deg, #ffa47a, #ff83ac, #c6a2ff)', surface: '#ffffffad', accent: '#a32c59', line: '#e4b6c5' },
@@ -766,7 +782,17 @@ function applyPalette() {
   document.documentElement.dataset.cardMaterial = ['formal', 'glass'].includes(material) ? material : p === 'waterglass' ? 'glass' : 'auto';
   const nav = db.settings.navStyle;
   document.documentElement.dataset.nav = ['glass','formal','line'].includes(nav) ? nav : palette?.glass ? 'glass' : 'formal';
-  document.documentElement.toggleAttribute('data-photo', ['collage', 'gallery', 'aquarium', 'woodland', 'cosmos'].includes(p));
+  const root = document.documentElement;
+  root.toggleAttribute('data-illustration', !!palette?.image);
+  for (const [key, value] of Object.entries({
+    'theme-material': palette?.image, 'palette-bg-light': palette?.bg,
+    'palette-bg-dark': palette?.night, 'palette-accent-light': palette?.accent,
+    'palette-accent-dark': palette?.moonlight,
+  })) {
+    if (palette?.image) root.style.setProperty('--' + key, value);
+    else root.style.removeProperty('--' + key);
+  }
+  root.toggleAttribute('data-photo', !!palette?.image || ['collage', 'gallery', 'aquarium', 'woodland', 'cosmos'].includes(p));
   document.documentElement.style.setProperty('--design-tint', palette?.accent || ACCENTS.green.light);
   syncToggleAnimals();
   document.dispatchEvent(new Event('naviconschange'));
@@ -789,6 +815,7 @@ const PALETTE_TOP = {
 };
 // タイマー各デザインの、画面いちばん上あたりの色
 const TIMER_TOP = {
+  bubbles: '#c9e2ff', koi: '#102f39', signal: '#1c1d20', pudding: '#fff0d7',
   cosmos: '#17131f', woodland: '#152a20',
   neon: '#1b0f2b', sand: '#fbf6ee', metro: '#f3f6fc', liquid: '#f2fbff', turntable: '#25221e', bloom: '#f6fbf3',
   night: '#07122d', onsen: '#f7f2ea', forest: '#eef7ed', aquarium: '#082d32',
@@ -2488,7 +2515,8 @@ const HELP_FAQ = [
   ]],
   ['見た目・こまったとき', [
     { q: 'Buddyの見た目や名前を変えたい', a: '設定で「Buddy」を開き、相棒・名前・呼ばれ方・話し方を変えられます。自分のPNG・WebP画像（2MBまで）も使えます。', more: '画面に浮かぶ相棒はドラッグして移動できます。位置と画像はこのブラウザに保存されます。' },
-    { q: '色やデザインを変えたい', a: '設定 → 見た目・表示 → デザイン・着せ替えで配色・フォント・形・アクセント・昼夜スイッチを変更できます。組み合わせはお気に入りに保存できます。', more: '全28配色で「カードの質感」をすりガラスにできます。「下部ナビ・アイコン」でバナーとアイコンを別々に選べます。右上の昼夜スイッチを長押しするとお気に入りを呼び出せます。' },
+    { q: 'タイマーのデザインを変えたい', a: '設定 → 見た目・表示 → タイマーのデザインを開きます。シャボン日和、花筏、スタジオ 01、喫茶プリンなどから選べます。', more: '配色と別に選べます。カウントアップは標準のリング表示です。' },
+    { q: '色やデザインを変えたい', a: '設定 → 見た目・表示 → デザイン・着せ替えで配色・フォント・形・アクセント・昼夜スイッチを変更できます。組み合わせはお気に入りに保存できます。', more: '春夏秋冬・風林火山は昼と夜で絵が変わります。全36配色で「カードの質感」をすりガラスにできます。「下部ナビ・アイコン」でバナーとアイコンを別々に選べます。右上の昼夜スイッチを長押しするとお気に入りを呼び出せます。' },
     { q: '設定が多くて目的の項目が見つからない', a: '設定はカテゴリ別に折りたたまれています。見出しをタップで開閉。目的のカテゴリだけ開いて使ってください。', more: '' },
     { q: '同期やNotionがうまくいかない', a: 'まず通信環境を確認し、設定から一度ログインし直す・再連携すると直ることが多いです。', more: 'Notion/Googleの常時連携はWorkerの設定（貼り替え・環境変数）が最新か確認してください。予約リンクが相手側で開かないときは、Firebaseのセキュリティルールが公開済みかを確認します。' },
   ]],
@@ -4658,7 +4686,7 @@ function renderPeopleCard() {
    全項目はそのまま（IDやハンドラは維持）。既定は全部たたんだ状態＝短い一覧＋秘匿情報は一段奥に。 */
 let settingsAccordionDone = false;
 const SETTINGS_CATS = [
-  ['見た目・表示', ['デザイン・着せ替え', '文字サイズ', '画面', '表示する項目', '月の予定のフチ・色分け（自分の画面だけ）']],
+  ['見た目・表示', ['デザイン・着せ替え', 'タイマーのデザイン', '文字サイズ', '画面', '表示する項目', '月の予定のフチ・色分け（自分の画面だけ）']],
   ['カレンダー', ['マイカレンダー', 'よく会う人', '天気', 'スケジュール調整の定型文']],
   ['記録・通知', ['睡眠の記録', '日々の記録', 'タイマー終了の通知', '大切な日の通知']],
   ['連携・同期', ['アカウントと同期', '共有カレンダー', '思い出シェアカレンダー', 'Googleカレンダー連携', 'Notion連携']],
@@ -4828,14 +4856,19 @@ function renderPaletteGrid() {
     card.dataset.material = p.id;
     card.type = 'button';
     const sw = el('span', 'palette-sw');
-    sw.style.background = p.bg;
-    sw.style.borderColor = p.line;
-    const surf = el('span', 'palette-sw-card');
-    surf.style.background = p.surface;
-    const dot = el('span', 'palette-sw-dot');
-    dot.style.background = p.accent;
-    surf.append(dot);
-    sw.append(surf);
+    if (p.image) {
+      sw.classList.add('scene-pair');
+      sw.style.backgroundImage = p.image;
+    } else {
+      sw.style.background = p.bg;
+      sw.style.borderColor = p.line;
+      const surf = el('span', 'palette-sw-card');
+      surf.style.background = p.surface;
+      const dot = el('span', 'palette-sw-dot');
+      dot.style.background = p.accent;
+      surf.append(dot);
+      sw.append(surf);
+    }
     card.append(sw);
     const nm = el('span', 'palette-name', p.name);
     card.append(nm);
@@ -6001,7 +6034,7 @@ function buildFocusArt() {
   const focus = $('#focus');
   if (!art || !focus) return;
   focus.dataset.timer = st;
-  if (!st) { art.hidden = true; art.innerHTML = ''; if (ring) ring.hidden = false; return; }
+  if (!st) { delete art.dataset.built; art.hidden = true; art.innerHTML = ''; if (ring) ring.hidden = false; return; }
   if (ring) ring.hidden = true;
   art.hidden = false;
   if (art.dataset.built !== st) { art.innerHTML = TIMER_ART[st] || ''; art.dataset.built = st; }
@@ -6029,6 +6062,7 @@ function updateFocusArt(progress, label) {
   if (!art || art.hidden) return;
   const r = db.running;
   const done = Math.max(0, Math.min(1, 1 - progress)); // 経過の割合
+  if (FOCUS_SCENES[st]) art.style.setProperty('--remaining', String(1 - done));
   if (['aquarium', 'cosmos', 'woodland'].includes(st)) {
     const fill = art.querySelector('.aq-fill');
     if (fill) fill.style.width = `${done * 100}%`;
