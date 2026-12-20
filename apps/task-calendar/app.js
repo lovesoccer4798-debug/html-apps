@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v120';
+const APP_VERSION = 'v121';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -699,7 +699,18 @@ function applyStyle() { // スタイル変更（まる/カクカク/くっきり
   document.documentElement.dataset.style = ['square', 'crisp'].includes(s) ? s : 'round';
 }
 // 配色テーマ（着せ替え）。未指定＝デフォルト（今のデザイン）。トークンの値だけ差し替える
+function illustratedPalette(id, name, sub, bg, accent, night, moonlight) {
+  return { id, name, sub, bg, accent, night, moonlight, image: `url("./assets/scene-${id}.webp")` };
+}
 const PALETTES = [
+  illustratedPalette('sakura', '春・桜日和', '公園の桜と夜の灯り', '#f9edf2', '#a03d62', '#201c37', '#ffbcd2'),
+  illustratedPalette('seasalt', '夏・波打ち際', 'スイカと遠い花火', '#e2f6fa', '#00667a', '#09203e', '#79e1ed'),
+  illustratedPalette('momiji', '秋・もみじ橋', '紅葉と池の錦鯉', '#ffefda', '#9a4021', '#2b1b26', '#ffb87b'),
+  illustratedPalette('yukinko', '冬・雪だるま', '赤いマフラーと小鳥', '#edf4ff', '#a92e43', '#152341', '#ffb2b8'),
+  illustratedPalette('fuurin', '風・風鈴の音', '縁側の朝顔と月', '#e5f4f8', '#1c5e97', '#102844', '#8ee5df'),
+  illustratedPalette('komorebi', '林・梟のすみか', '木漏れ日と蛍', '#eef5e4', '#306340', '#092725', '#b6e79c'),
+  illustratedPalette('hinoko', '火・火の島', '小さなキツネと火山', '#ffece4', '#a03924', '#2f1a28', '#ffad7c'),
+  illustratedPalette('yamabiko', '山・湖畔の富士', '朝焼けと天の川', '#e9effb', '#3c5289', '#131d3d', '#b7cbff'),
   { id: 'waterglass', name: '水彩ガラス', sub: 'アクセントに連動', glass: true, bg: 'linear-gradient(135deg, #eefaff, var(--tc-accent), #f1dcff)', surface: '#ffffff94', accent: 'var(--tc-accent)', line: '#ffffff99' },
   { id: 'polar', name: '極光', sub: 'Polar Veil', glass: true, bg: 'linear-gradient(120deg, #39ddff, #957aff, #ff79cc)', surface: '#ffffffad', accent: '#5140ad', line: '#b1b6da' },
   { id: 'pearl', name: '桃のしずく', sub: 'Peach Pearl', glass: true, bg: 'linear-gradient(120deg, #ffa47a, #ff83ac, #c6a2ff)', surface: '#ffffffad', accent: '#a32c59', line: '#e4b6c5' },
@@ -766,7 +777,17 @@ function applyPalette() {
   document.documentElement.dataset.cardMaterial = ['formal', 'glass'].includes(material) ? material : p === 'waterglass' ? 'glass' : 'auto';
   const nav = db.settings.navStyle;
   document.documentElement.dataset.nav = ['glass','formal','line'].includes(nav) ? nav : palette?.glass ? 'glass' : 'formal';
-  document.documentElement.toggleAttribute('data-photo', ['collage', 'gallery', 'aquarium', 'woodland', 'cosmos'].includes(p));
+  const root = document.documentElement;
+  root.toggleAttribute('data-illustration', !!palette?.image);
+  for (const [key, value] of Object.entries({
+    'theme-material': palette?.image, 'palette-bg-light': palette?.bg,
+    'palette-bg-dark': palette?.night, 'palette-accent-light': palette?.accent,
+    'palette-accent-dark': palette?.moonlight,
+  })) {
+    if (palette?.image) root.style.setProperty('--' + key, value);
+    else root.style.removeProperty('--' + key);
+  }
+  root.toggleAttribute('data-photo', !!palette?.image || ['collage', 'gallery', 'aquarium', 'woodland', 'cosmos'].includes(p));
   document.documentElement.style.setProperty('--design-tint', palette?.accent || ACCENTS.green.light);
   syncToggleAnimals();
   document.dispatchEvent(new Event('naviconschange'));
@@ -4828,14 +4849,19 @@ function renderPaletteGrid() {
     card.dataset.material = p.id;
     card.type = 'button';
     const sw = el('span', 'palette-sw');
-    sw.style.background = p.bg;
-    sw.style.borderColor = p.line;
-    const surf = el('span', 'palette-sw-card');
-    surf.style.background = p.surface;
-    const dot = el('span', 'palette-sw-dot');
-    dot.style.background = p.accent;
-    surf.append(dot);
-    sw.append(surf);
+    if (p.image) {
+      sw.classList.add('scene-pair');
+      sw.style.backgroundImage = p.image;
+    } else {
+      sw.style.background = p.bg;
+      sw.style.borderColor = p.line;
+      const surf = el('span', 'palette-sw-card');
+      surf.style.background = p.surface;
+      const dot = el('span', 'palette-sw-dot');
+      dot.style.background = p.accent;
+      surf.append(dot);
+      sw.append(surf);
+    }
     card.append(sw);
     const nm = el('span', 'palette-name', p.name);
     card.append(nm);

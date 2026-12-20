@@ -5,6 +5,8 @@
   const toggle = $('#theme-toggle');
   const categories = {
     'すりガラス': ['waterglass', 'polar', 'pearl', 'tidal', 'amber', 'silver'],
+    '春夏秋冬': ['sakura', 'seasalt', 'momiji', 'yukinko'],
+    '風林火山': ['fuurin', 'komorebi', 'hinoko', 'yamabiko'],
     '自然・風景': ['aquarium', 'woodland', 'skyglass', 'nightsea', 'botanical', 'sunsetglass'],
     '幻想・宇宙': ['cosmos', 'aurora', 'night', 'neon'],
     'ポップ': ['bounce', 'candy', 'atelier'],
