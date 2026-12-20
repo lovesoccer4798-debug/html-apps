@@ -252,7 +252,7 @@ const ICONS = {
 const PRESET_DEFAULT = { 'view:grid': true, 'view:year': true, 'nav:anniv': true, 'nav:routines': true, 'section:sleep': true };
 
 function defaultDb() {
-  return { tasks: [], events: [], notes: {}, routines: [], goals: {}, sleep: {}, dayLogs: {}, calendars: [{ id: 'c-default', name: 'マイカレンダー', color: 'green', order: 0 }], boards: [], boardItems: [], sharedJoined: [], sharedCache: {}, people: [], peopleProfiles: {}, anniversaries: [], colorRules: [], packages: [], periodNotes: {}, settings: { theme: 'auto', accent: 'green', font: 'gothic', monthStyle: 'dots', fontSize: 'large', calendarFilter: 'all', sleepMode: 'evening', zoomLock: true, timerNotify: false, styleVariant: 'round', monthEdge: false, stickyHeader: true, monthHideRoutines: false, invertEvents: false, monthChipCenter: false, startView: 'day', timerStyle: '', mirrorShared: false, notePrivDefault: 'open', appIcon: 'default', memShowInCal: {}, userName: '', senderName: '', peopleGroups: [], notion: { url: '', secret: '', dbId: '', on: false } }, running: null };
+  return { tasks: [], events: [], notes: {}, routines: [], goals: {}, sleep: {}, dayLogs: {}, calendars: [{ id: 'c-default', name: 'マイカレンダー', color: 'green', order: 0 }], boards: [], boardItems: [], sharedJoined: [], sharedCache: {}, people: [], peopleProfiles: {}, anniversaries: [], annivFolders: [], colorRules: [], packages: [], periodNotes: {}, settings: { theme: 'auto', accent: 'green', font: 'gothic', monthStyle: 'dots', fontSize: 'large', calendarFilter: 'all', sleepMode: 'evening', zoomLock: true, timerNotify: false, styleVariant: 'round', monthEdge: false, stickyHeader: true, monthHideRoutines: false, invertEvents: false, monthChipCenter: false, startView: 'day', timerStyle: '', mirrorShared: false, notePrivDefault: 'open', appIcon: 'default', memShowInCal: {}, userName: '', senderName: '', peopleGroups: [], notion: { url: '', secret: '', dbId: '', on: false } }, running: null };
 }
 
 function loadDb() {
@@ -3080,6 +3080,12 @@ function renderMonth(body) {
           if (invert) { chip.style.background = 'transparent'; chip.style.color = cc; chip.style.borderColor = cc; }
           else chip.style.background = cc;
         }
+        const timed = it.span ? timeOn(it.ref,it.ref.date) : it.time;
+        if (timed && tintTimedItems()) {
+          const color = cc || (it.kind === 'event' ? 'var(--tc-ink3)' : 'var(--tc-accent)');
+          chip.style.color = color;
+          chip.style.background = `color-mix(in srgb, ${color} 15%, var(--tc-surface))`;
+        }
         const ec = itemEdgeColor(it);
         if (ec) chip.style.boxShadow = `inset 0 0 0 1.5px ${ec}`;
         // 連日バーの橋渡し量: TimeTree風はセル内パディング(1px)分、予定表はセル間ギャップ(2px)分。
@@ -4718,6 +4724,7 @@ function renderSettings() {
   renderEdgeCals();
   const ie = $('#invert-events-toggle');
   if (ie) ie.checked = !!db.settings.invertEvents;
+  $('#tint-timed-toggle').checked = tintTimedItems();
   const cca = $('#chip-center-toggle');
   if (cca) cca.checked = !!db.settings.monthChipCenter;
   const ms = $('#mirror-shared');
@@ -4947,7 +4954,18 @@ document.querySelectorAll('#sticky-seg button').forEach((b2) => {
   });
 });
 
+function tintTimedItems() {
+  return !db.settings.invertEvents && db.settings.tintTimed !== false;
+}
+$('#tint-timed-toggle').addEventListener('change', (e) => {
+  db.settings.tintTimed = e.target.checked;
+  if (e.target.checked) db.settings.invertEvents = false;
+  save();
+  renderAll();
+});
+
 $('#invert-events-toggle').addEventListener('change', (e) => {
+  if (e.target.checked) db.settings.tintTimed = false;
   db.settings.invertEvents = e.target.checked;
   save();
   renderAll();
@@ -7578,7 +7596,7 @@ function renderGcalCard() {
 
 /* ========== v9: クラウド同期（Firebase Phase A — ログイン＋自分のデータのバックアップ/復元） ========== */
 
-const SYNC_KEYS_ARR = ['tasks', 'events', 'routines', 'calendars', 'boards', 'boardItems', 'sharedJoined', 'people', 'anniversaries', 'colorRules', 'packages', 'originNotes'];
+const SYNC_KEYS_ARR = ['tasks', 'events', 'routines', 'calendars', 'boards', 'boardItems', 'sharedJoined', 'people', 'anniversaries', 'annivFolders', 'colorRules', 'packages', 'originNotes'];
 const SYNC_KEYS_OBJ = ['notes', 'goals', 'sleep', 'periodNotes', 'dayLogs', 'peopleProfiles'];
 const SH_PREFIX = 's:'; // 共有カレンダー所属の calendarId は 's:招待コード'
 function isSharedCal(id) { return typeof id === 'string' && id.startsWith(SH_PREFIX); }
@@ -9073,6 +9091,79 @@ const ANNIV_ICONS = ['sparkles', 'heart', 'cake', 'party'];
 function annivIconName(a) { return (a && ANNIV_ICONS.includes(a.icon)) ? a.icon : 'sparkles'; }
 function annivOnDay(dateObj) { return db.anniversaries.find((a) => annivOccursOn(a, dateObj)) || null; }
 
+function annivFolder(id) {
+  return db.annivFolders.find(folder => folder.id === id);
+}
+
+function renderAnnivFolders(body) {
+  const current = annivFolder(ui.annivFolder);
+  if (!current && ui.annivFolder !== '') ui.annivFolder = null;
+  const matches = a => ui.annivFolder === null || (annivFolder(a.folderId)?.id || '') === ui.annivFolder;
+  const bar = el('div','anniv-folders');
+  const select = el('select');
+  select.setAttribute('aria-label','記念日のフォルダ');
+  select.add(new Option('すべての記念日','all'));
+  for (const folder of db.annivFolders) select.add(new Option(folder.name,folder.id));
+  select.add(new Option('未分類',''));
+  select.value = ui.annivFolder ?? 'all';
+  select.onchange = () => { ui.annivFolder = select.value === 'all' ? null : select.value; renderAnniv(); };
+  bar.append(select);
+  const editor = el('form','anniv-folder-edit');
+  editor.hidden = true;
+  const input = el('input');
+  input.placeholder = '例：誕生日';
+  input.setAttribute('aria-label','フォルダ名');
+  input.maxLength = 32;
+  input.required = true;
+  const submit = el('button','','保存');
+  const cancel = el('button','','閉じる');
+  cancel.type = 'button';
+  cancel.onclick = () => { editor.hidden = true; };
+  const remove = el('button','folder-remove','フォルダを解除');
+  remove.type = 'button';
+  remove.onclick = () => {
+    if (!confirm('フォルダを解除しますか？ 中の記念日は「未分類」に残ります。')) return;
+    db.anniversaries.filter(matches).forEach(a => { delete a.folderId; });
+    db.annivFolders = db.annivFolders.filter(folder => folder !== current);
+    ui.annivFolder = '';
+    save(); renderAnniv();
+  };
+  editor.append(input,submit,cancel,remove);
+  const open = (title,folder) => {
+    const button = el('button','',title);
+    button.type = 'button';
+    button.onclick = () => {
+      editor.hidden = false;
+      input.setCustomValidity('');
+      input.value = folder?.name || '';
+      remove.hidden = !folder;
+      submit.textContent = folder ? '保存' : '作成';
+      input.focus();
+      editor.onsubmit = e => {
+        e.preventDefault();
+        const name = input.value.trim();
+        if (!name || ['未分類','すべての記念日'].includes(name) ||
+            db.annivFolders.some(f => f !== folder && f.name === name)) {
+          input.setCustomValidity('別のフォルダ名を入力してください');
+          input.reportValidity();
+          return;
+        }
+        const target = folder || {id:newId('af')};
+        target.name = name;
+        if (!folder) db.annivFolders.push(target);
+        ui.annivFolder = target.id;
+        save(); renderAnniv();
+      };
+    };
+    bar.append(button);
+  };
+  input.oninput = () => input.setCustomValidity('');
+  open('＋ フォルダ');
+  if (current) open('編集',current);
+  body.append(bar,editor);
+  return db.anniversaries.filter(matches);
+}
+
 function renderAnniv() {
   const body = $('#anniv-body');
   body.textContent = '';
@@ -9085,10 +9176,11 @@ function renderAnniv() {
   notify.type = 'button';
   notify.addEventListener('click', () => { setScreen('settings'); $('#reminder-settings').closest('.acc')?.classList.add('is-open'); $('#reminder-settings').scrollIntoView({ block: 'center' }); });
   body.append(notify);
-  const due = TaskareReminders.due(db.anniversaries, todayKey());
+  const entries = renderAnnivFolders(body);
+  const due = TaskareReminders.due(entries, todayKey());
   if (due.length) body.append(el('p', 'reminder-today', due.map((a) => `${a.title}：${a.days ? `あと${a.days}日` : '今日'}`).join(' / ')));
 
-  const list = db.anniversaries
+  const list = entries
     .map((a) => ({ a, ...annivNext(a) }))
     .sort((x, y) => x.days - y.days);
   if (!list.length) {
@@ -9109,6 +9201,8 @@ function renderAnniv() {
     main.append(el('span', 'anniv-title', a.title));
     const sub = `${next.getFullYear()}年${next.getMonth() + 1}月${next.getDate()}日（${WD_JA[next.getDay()]}）・${REP_LABEL[rep]}${rep === 'yearly' && years ? `・${years}周年` : ''}`;
     main.append(el('span', 'anniv-sub', sub));
+    const folder = annivFolder(a.folderId);
+    if (folder && ui.annivFolder === null) main.append(el('span','anniv-folder-name',folder.name));
     if (a.memo) main.append(el('p', 'anniv-memo', a.memo));
     if (a.reminders?.length) main.append(el('span', 'anniv-sub', `通知：${a.reminders.map((n) => n ? `${n}日前` : '当日').join('・')}`));
     card.append(main);
@@ -9123,6 +9217,10 @@ function renderAnniv() {
 let annivEditing = null;
 function openAnnivSheet(a = null) {
   annivEditing = a;
+  const folder = $('#a-folder');
+  folder.replaceChildren(new Option('未分類',''));
+  db.annivFolders.forEach(f => folder.add(new Option(f.name,f.id)));
+  folder.value = annivFolder(a ? a.folderId : ui.annivFolder)?.id || '';
   $('#anniv-sheet-title').textContent = a ? '記念日を編集' : '記念日を追加';
   $('#a-title').value = a ? a.title : '';
   $('#a-memo').value = a?.memo || '';
@@ -9189,15 +9287,17 @@ $('#anniv-form').addEventListener('submit', (e) => {
   const repeat = holiday ? 'yearly' : $('#a-repeat').value;
   const reminders = [...document.querySelectorAll('#a-reminders input:checked')].map((input) => Number(input.value));
   const icon = getAnnivIconSel();
+  const folderId = $('#a-folder').value;
   const memo = $('#a-memo').value.trim();
   if (annivEditing) {
     annivEditing.title = title; annivEditing.date = date; annivEditing.repeat = repeat; annivEditing.icon = icon;
     annivEditing.holiday = holiday; annivEditing.reminders = reminders;
-    annivEditing.memo = memo;
+    annivEditing.memo = memo; annivEditing.folderId = folderId;
     delete annivEditing.yearly;
   } else {
-    db.anniversaries.push({ id: newId('a'), title, date, repeat, icon, holiday, reminders, memo });
+    db.anniversaries.push({ id: newId('a'), title, date, repeat, icon, holiday, reminders, memo, folderId });
   }
+  if (ui.annivFolder != null) ui.annivFolder = folderId;
   save();
   $('#anniv-scrim').hidden = true;
   scheduleReminderSync();

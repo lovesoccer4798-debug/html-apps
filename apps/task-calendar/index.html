@@ -153,6 +153,7 @@
         <p class="f-label" style="margin-top:0">カレンダーごとに「くっきりフチ」</p>
         <div id="edge-cals"></div>
         <p class="hint">カレンダーごとに、月表示でフチをつけるか選べます。共有カレンダーは「相手の分だけ／自分の分だけ」も選べるので、誰の予定かをひと目で分けられます。3人以上で共有しているときは、共有カレンダーの下に出る<strong>人ごとの行</strong>で、その人が入れた予定だけにフチをつけられます（判定は最新版アプリで入れた予定から・フチは自分の画面だけ）。</p>
+        <label class="sync-toggle"><input type="checkbox" id="tint-timed-toggle"> 時間指定は色文字と薄い背景、終日は白文字と塗りつぶし</label>
         <label class="sync-toggle"><input type="checkbox" id="invert-events-toggle"> 予定の色を反転（フチ＋薄塗り）してタスクと見分ける</label>
         <div id="colorrule-body"></div>
         <p class="hint">名前や意味（例：「村山さん」「遊び」）に色を割り当てると、その言葉を含む予定・タスクの月表示に、その色のフチがつきます。予定のタイトルや「誰と」に一致で判定。共有カレンダーでも<strong>この色分けは自分の画面だけ</strong>で、共有相手には影響しません。相手は相手で自由に色分けできます。</p>
@@ -708,6 +709,8 @@
     <form id="anniv-form" autocomplete="off">
       <label class="f-label" for="a-title">名前</label>
       <input type="text" id="a-title" maxlength="40" placeholder="例：つきあった日・誕生日">
+      <label class="f-label" for="a-folder">フォルダ</label>
+      <select id="a-folder"></select>
       <label class="f-label" for="a-memo">メモ</label>
       <textarea id="a-memo" rows="3" maxlength="5000" placeholder="大切にしたい理由、やりたいこと、伝えたいこと"></textarea>
       <label class="f-label">アイコン</label>
