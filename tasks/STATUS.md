@@ -4,8 +4,9 @@
 > どのAI・どのセッションでも、作業を終えるときに必ず更新すること（`AGENTS.md` 参照）。
 > 詳細は書かない — このファイルは薄い索引に保ち、詳細は各タスクファイルの作業ログに書く。
 
-- **最終更新**: 2026-12-20
-- **TaskARE v120**: [友達調整の発行・コピー・戻る](../apps/task-calendar/specs/task-calendar-scheduling-mail.md)、[Buddyの送信・端末内応答](../apps/task-calendar/specs/task-calendar-buddy.md)、[使い方](../apps/task-calendar/README.md)を更新。[作業ブランチのPR](https://github.com/lovesoccer4798-debug/html-apps/pulls?q=is%3Apr+head%3Acodex%2Ftaskare-link-buddy-guide)でレビュー。次はiPhoneでの発行・本人のAI回答を確認。ChatGPTへの日記連携は相談のみ。
+- **最終更新**: 2026-12-21
+- **TaskARE v121**: [昼夜8配色とタイマー4種](../apps/task-calendar/specs/task-calendar-design-styles.md)を追加。Chromeでオフラインを含め検証。[PR](https://github.com/lovesoccer4798-debug/html-apps/pulls?q=is%3Apr+head%3Acodex%2Ftaskare-seasons-focus)でレビュー後、iPhone実機で確認。[アプリ化と費用](../apps/task-calendar/specs/task-calendar-ios-plan.md)は構想メモ。契約・実装は保留。
+- **TaskARE v120**: [友達調整の発行・コピー・戻る](../apps/task-calendar/specs/task-calendar-scheduling-mail.md)、[Buddyの送信・端末内応答](../apps/task-calendar/specs/task-calendar-buddy.md)、[使い方](../apps/task-calendar/README.md)を更新。[PR #103](https://github.com/lovesoccer4798-debug/html-apps/pull/103)マージ済み。次はiPhoneでの発行・本人のAI回答を確認。ChatGPTへの日記連携は相談のみ。
 - **TaskARE v119**: [日程調整の備考と自由枠](../apps/task-calendar/specs/task-calendar-scheduling-mail.md)、[記念日フォルダ](../apps/task-calendar/specs/task-calendar-v106.md)、[時間指定の色](../apps/task-calendar/specs/task-calendar-design-styles.md)、[プロフの写真と6種](../apps/task-calendar/specs/task-calendar-people.md)を実装。[PR #102](https://github.com/lovesoccer4798-debug/html-apps/pull/102)マージ済み。自動案内で3時間超を使うには別途予約Workerの更新が必要。実機と本番は未検証。
 - **TaskARE v118**: [友達と調整](../apps/task-calendar/specs/task-calendar-scheduling-mail.md)・[カードの質感](../apps/task-calendar/specs/task-calendar-design-styles.md)・[プロフィール](../apps/task-calendar/specs/task-calendar-people.md)を実装。[PR #101](https://github.com/lovesoccer4798-debug/html-apps/pull/101)マージ済み。ChromeとFirestoreエミュレーターで検証。本番ルール・実機は未確認。
 - **TaskARE v117**: [見出しと下部ナビのアイコン](../apps/task-calendar/specs/task-calendar-design-styles.md)、[終了済みルーティン](../apps/task-calendar/specs/task-calendar-v4.md)を実装。Chromeで検証済み。[PR #100](https://github.com/lovesoccer4798-debug/html-apps/pull/100)マージ済み。iPhone実機の固定表示は未確認。
