@@ -28,6 +28,7 @@ const ASSETS = [
   './assets/avatar-tiger.svg',
   './focus-scenes.js?v=121',
   './focus-scenes.css?v=121',
+  './landscape.css?v=122',
   './app.js?v=122',
   './friend-poll.js?v=120',
   './friend-poll.css?v=120',
