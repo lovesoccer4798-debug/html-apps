@@ -60,12 +60,29 @@ const { chromium } = require('playwright');
       await host.getByLabel('予定名',{exact:true}).fill('読書会');
       await host.locator('.friend-dialog input[type=number]').fill(String(limit));
       await host.locator('.friend-dialog select').selectOption(multi?'multi':'single');
-      await host.click('.friend-dialog .cta');
+      await host.tap('.friend-dialog .cta');
       await host.waitForFunction(()=>document.querySelector('.friend-dialog input[readonly]')||document.querySelector('.friend-notice').textContent);
       assert.equal(await host.innerText('.friend-notice'),'');
       return (await host.inputValue('.friend-dialog input[readonly]')).split('#')[1];
     }
     const hash=await issue(2,true);
+    await host.evaluate(() => { Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+      writeText: async value => { window.copied = value; }
+    }}); });
+    await host.getByText('案内文をコピー',{exact:true}).tap();
+    const invitation = await host.evaluate(()=>window.copied);
+    assert.ok(invitation.includes('読書会') && invitation.includes('#'+hash) && invitation.includes('19:00'));
+    await host.getByText('リンクをコピー',{exact:true}).tap();
+    assert.equal(await host.evaluate(()=>window.copied),await host.inputValue('.friend-dialog input[readonly]'));
+    await host.evaluate(()=>{ navigator.clipboard.writeText = async () => {throw new Error('denied');}; });
+    await host.getByText('案内文をコピー',{exact:true}).tap();
+    assert.equal(await host.inputValue('.friend-preview textarea'),invitation);
+    assert.equal(await host.locator('.friend-preview textarea').isVisible(),true);
+    await host.tap('.friend-back');
+    assert.equal(await host.inputValue('.friend-dialog input[maxlength="60"]'),'読書会');
+    assert.equal(await host.inputValue('.friend-dialog input[type=number]'),'2');
+    await host.getByText('読書会　›',{exact:true}).tap();
+    await host.waitForSelector('.friend-dialog input[readonly]');
     async function join(page,code,name) {
       await page.evaluate(h=>{location.hash=h;},code);
       await page.locator('.friend-dialog input[maxlength="30"]').fill(name);
@@ -126,7 +143,7 @@ const { chromium } = require('playwright');
     },profileCode);
     await host.waitForFunction(()=>personProfile('テスト')._guestbook?.[0]?.answers.loveMbti === 'テスト');
     assert.deepEqual(errors,[]);
-    console.log('PASS Firestore rules, simultaneous votes, multiple/single, full, duplicate, 15 seats, close, calendar');
+    console.log('PASS issue, copy, manual fallback, back, history, Firestore rules, simultaneous votes, multiple/single, full, duplicate, 15 seats, close, calendar');
   } catch(e) {
     console.log(errors,log.slice(-300));
     if(browser) for(const context of browser.contexts()) for(const page of context.pages()) console.log((await page.locator('.friend-dialog').textContent({timeout:500}).catch(()=>''))?.slice(-150));
