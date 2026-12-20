@@ -434,19 +434,21 @@ body .eclipse-toggle:is([data-animal="squirrel"],[data-animal="sheep"],[data-ani
   --gl-art: radial-gradient(ellipse 85% 38% at 8% 32%, var(--gl-a), transparent 78%),
     radial-gradient(ellipse 80% 48% at 102% 65%, var(--gl-c), transparent 82%),
     linear-gradient(149deg, transparent 30%, #fff4 45%, transparent 46% 60%, var(--gl-b) 120%);
+}
+:root[data-card-material="glass"] {
   --frost: linear-gradient(125deg, #fff3, transparent 45%, color-mix(in srgb, var(--tc-accent) 13%, transparent)),
     color-mix(in srgb, var(--tc-surface) 62%, transparent);
 }
 :root[data-palette="waterglass"] body::before { opacity: .61; }
-:root[data-palette="waterglass"] body :is(.item,.sleep-card,.daylog-card,.acc,.body > .card,.goal-line,.preview-head,.sample-event,.mo-grid:not(.timetree) .mo-cell:not(.is-selected,.is-today)) {
+:root[data-card-material="glass"] body :is(.item,.sleep-card,.daylog-card,.r-card,.anniv-card,.acc,.body > .card,.goal-line,.preview-head,.sample-event,.mo-grid:not(.timetree) .mo-cell:not(.is-selected,.is-today)) {
   background: var(--frost);
   box-shadow: inset 0 1px 1px #ffffff87, inset 0 -1px 1px #ffffff35, 0 5px 16px #0b204310;
 }
-:root[data-palette="waterglass"] :is(.item,.sleep-card,.daylog-card,.acc,.body > .card,.goal-line,.sample-event) {
+:root[data-card-material="glass"] :is(.item,.sleep-card,.daylog-card,.r-card,.anniv-card,.acc,.body > .card,.goal-line,.sample-event) {
   -webkit-backdrop-filter: blur(16px) saturate(135%); backdrop-filter: blur(16px) saturate(135%);
 }
 :root[data-palette="waterglass"] #wardrobe { background: var(--gl-haze), var(--tc-bg); background-blend-mode: soft-light; }
-:root[data-palette="waterglass"] .preview-head { border-radius: var(--tc-r-card); padding: 10px; }
+:root[data-card-material="glass"] .preview-head { border-radius: var(--tc-r-card); padding: 10px; }
 
 #nav-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 #nav-options button {
@@ -470,7 +472,7 @@ body .eclipse-toggle:is([data-animal="squirrel"],[data-animal="sheep"],[data-ani
 :root[data-nav="line"] #bottomnav button.is-active .icon { background: transparent; }
 
 /* Reveal only the part uncovered by the swipe, even through a translucent card. */
-:root:is([data-photo],[data-palette="waterglass"]) .swipe-actions {
+:root:is([data-photo],[data-card-material="glass"]) .swipe-actions {
   clip-path: inset(0 0 0 calc(100% - var(--swipe-reveal, 0px)));
   transition: clip-path .22s cubic-bezier(.22,1,.36,1);
 }
@@ -514,3 +516,21 @@ html:root[data-scrolled][data-sticky="min"] #scr-cal .appbar-top {
   box-shadow: inset 0 0 0 1px var(--tc-accent);
 }
 #nav-icons button[aria-pressed=true] strong::after { content: '選択中'; float: right; font-size: 11px; }
+
+:root[data-card-material="formal"] body :is(.item,.sleep-card,.daylog-card,.r-card,.anniv-card,.acc,.body > .card,.goal-line,.sample-event,.mo-grid:not(.timetree) .mo-cell:not(.is-selected,.is-today)) {
+  background: linear-gradient(var(--tc-surface),var(--tc-surface)), var(--tc-bg);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+#material-options { display: grid; gap: 9px; }
+#material-options button {
+  padding: 14px; text-align: left; border: 1px solid var(--tc-line);
+  border-radius: var(--tc-r-card); font-size: 14px; color: var(--tc-ink);
+}
+#material-options button[aria-pressed=true] { border-color: var(--tc-accent); background: var(--tc-accent-soft); font-weight: 700; }
+#material-options button[aria-pressed=true]::after { content: '選択中'; float: right; font-size: 12px; }
+
+:root[data-card-material="glass"]:not([data-photo],[data-glass]) .app {
+  background-image: radial-gradient(ellipse 75% 320px at 0 12%, color-mix(in srgb, var(--tc-accent) 18%, transparent), transparent),
+    radial-gradient(ellipse 70% 420px at 100% 66%, color-mix(in srgb, var(--tc-accent) 14%, transparent), transparent);
+  background-size: 100% 100vh;
+}

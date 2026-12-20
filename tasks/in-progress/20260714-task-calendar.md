@@ -584,3 +584,8 @@ v116 実装完了。ブランチ codex/taskare-glass-navigation。Chromeで v116
 前日の合意に沿い、既存の表示・着せ替え・ルーティン一覧を拡張。見出しとフィルターの背景、ナビアイコン5種、期間終了後の表示を調整する。
 
 v117 実装完了。codex/taskare-header-routines。Chromeで tests/v117.cjs、v116、v115、v114、v113、offline が通過。28配色の昼夜と固定3設定、5種類のアイコンとお気に入り復元、ルーティンの期間境界・終了週の履歴・延長を確認。初期設定でルーティンが非表示なので、テスト用データで表示を有効にした。実機のSafariでヘッダーとスクロールの見え方は未確認。
+
+## 2026-12-20 v118
+既存の着せ替え・プロフィール帳・日程調整を拡張。友達の回答は既存のmeetの一回限りの回答枠を人数分用意する。新たな外部サービスや権限変更は行わない。
+
+v118 実装完了。codex/taskare-glass-and-friends。Chromeで v118・v117・v116・v115・v114・v113・v108・offline が通過。tests/friend-poll.cjs は Java 21 と Firestore Emulator（FIRESTORE_EMULATOR_JAR または ~/.cache/firebase/emulators/cloud-firestore-emulator-v1.20.2.jar）、同梱SDKで実行。主催者と匿名3画面、同時送信の競合・15人枠・同名・締切・予定登録・プロフィール回答の取り込みを検証。本番のFirebaseルールとiPhone実機は未確認。既存のmeetルールを利用し、新しいWorkerや権限のデプロイは行わない。
