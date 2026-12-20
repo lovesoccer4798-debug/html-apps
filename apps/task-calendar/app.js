@@ -1249,6 +1249,7 @@ $('#bottomnav').addEventListener('click', (e) => {
   if (nav === 'people') setScreen('peoplebook');
   if (nav === 'tasks') setScreen('tasklist');
   if (nav === 'routines') setScreen('routines');
+  if (nav === 'ledger') setScreen('ledger');
   if (nav === 'memories') setScreen('memories');
 });
 
@@ -1345,8 +1346,9 @@ function renderAll() {
   $('#scr-person').hidden = ui.screen !== 'person';
   $('#scr-peoplebook').hidden = ui.screen !== 'peoplebook';
   $('#scr-origin').hidden = ui.screen !== 'origin';
+  $('#scr-ledger').hidden = ui.screen !== 'ledger';
   $('#scr-memories').hidden = ui.screen !== 'memories';
-  $('#fab').hidden = ui.screen === 'settings' || ui.screen === 'routines' || ui.screen === 'anniv' || ui.screen === 'help' || ui.screen === 'person' || ui.screen === 'peoplebook' || ui.screen === 'memories' || ui.screen === 'origin';
+  $('#fab').hidden = ui.screen === 'ledger' || ui.screen === 'settings' || ui.screen === 'routines' || ui.screen === 'anniv' || ui.screen === 'help' || ui.screen === 'person' || ui.screen === 'peoplebook' || ui.screen === 'memories' || ui.screen === 'origin';
 
   const streak = String(streakDays());
   $('#chip-streak').textContent = streak;
@@ -1361,6 +1363,7 @@ function renderAll() {
       || (nav === 'people' && ui.screen === 'peoplebook')
       || (nav === 'tasks' && ui.screen === 'tasklist')
       || (nav === 'routines' && ui.screen === 'routines')
+      || (nav === 'ledger' && ui.screen === 'ledger')
       || (nav === 'memories' && ui.screen === 'memories');
     b.classList.toggle('is-active', active);
   });
@@ -1375,6 +1378,7 @@ function renderAll() {
   if (ui.screen === 'person') renderPerson();
   if (ui.screen === 'peoplebook') renderPeopleBook();
   if (ui.screen === 'origin') renderOrigin();
+  if (ui.screen === 'ledger') TaskareLedger.render();
   if (ui.screen === 'memories') renderMemories();
 }
 
@@ -2623,6 +2627,7 @@ function closeSidebar() {
 }
 $('#menu-open').addEventListener('click', openSidebar);
 $('#side-scrim').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeSidebar(); });
+$('#side-ledger').addEventListener('click', () => { closeSidebar(); setScreen('ledger'); });
 $('#side-sched').addEventListener('click', () => {
   closeSidebar();
   ui.screen = 'cal'; ui.view = 'grid';
@@ -2680,15 +2685,15 @@ $('#help-search-clear').addEventListener('click', () => {
    検索は質問・答え・詳細・カテゴリを対象にキーワードで絞り込む。 */
 const HELP_FAQ = [
   ['はじめかた', [
-    { q: 'このアプリは何ができる？', a: '右下の「＋」から予定やタスクを追加して、今日の流れを確認できます。友達との日程調整、習慣の記録、日記、記念日、プロフィール帳も使えます。', more: '日・週・時間・月・年を切り替えられます。「振り返り」では、できたことや睡眠のほか、場所や繰り返し会った予定から過去の記録を探せます。' },
+    { q: 'このアプリは何ができる？', a: '右下の「＋」から予定やタスクを追加して、今日の流れを確認できます。友達との日程調整、習慣の記録、日記、記念日、プロフィール帳、家計簿も使えます。', more: '日・週・時間・月・年を切り替えられます。「振り返り」では、できたことや睡眠のほか、場所や繰り返し会った予定から過去の記録を探せます。' },
     { q: 'アカウント登録は必要？', a: '端末だけで予定や日記を使うなら不要です。クラウド同期や友達調整の発行には「設定 → 連携・同期 → アカウントと同期」でログインしてください。', more: '調整リンクの受け手はログイン不要です。BuddyのAI会話には管理者本人のログインと送信への同意が必要です。' },
     { q: 'お金はかかる？', a: '端末内の記録、使い方の検索、Buddyの端末内の応答に追加料金はかかりません。外部サービスにはそれぞれ利用条件や無料枠があります。', more: 'Buddyは無料枠の上限に達するとAI回答を停止します。有料サービスへの自動切り替えはありません。' },
   ]],
   ['記録とデータ（保存・消える？）', [
     { q: '書いた内容は保存される？', a: '予定・タスク・記念日の入力画面は「保存」で確定します。日記の入力やプロフィールの変更は端末に自動保存されます。', more: 'ブラウザのデータを消す前には、バックアップとクラウド同期の状態を確認してください。' },
-    { q: 'データが消えることはある？', a: 'アプリを閉じても消えません。ただし「ブラウザの履歴・サイトデータを消去」するとこの端末のデータは消えます。', more: '心配な場合の対策は2つ。①設定 → 連携・同期 → アカウントと同期でGoogleログイン（クラウドに自動バックアップ）。②設定 →「バックアップ」で書き出し（ファイル保存）。どちらかをしておくと安心です。' },
-    { q: 'バックアップの取り方は？', a: '設定 → アカウント・データ → バックアップ →「バックアップを書き出す」でファイルを保存できます。', more: 'プロフィールの写真、ビジョンボードの端末内画像、Buddyの設定や画像はこのファイルに含まれません。元の画像も保管してください。' },
-    { q: '機種変更・別の端末に移すには？', a: '同期を有効にしている場合は、新しい端末で同じGoogleアカウントにログインします。同期していない場合はバックアップを復元してください。', more: '端末だけに保存した写真は選び直してください。友達調整の履歴は発行した端末から開きます。' },
+    { q: 'データが消えることはある？', a: 'アプリを閉じても消えません。ただし「ブラウザの履歴・サイトデータを消去」するとこの端末のデータは消えます。', more: '心配な場合の対策は2つ。①設定 → 連携・同期 → アカウントと同期でGoogleログイン（クラウドに自動バックアップ）。②設定 →「バックアップ」で書き出し（ファイル保存）。家計簿はどちらにも含まれません。' },
+    { q: 'バックアップの取り方は？', a: '設定 → アカウント・データ → バックアップ →「バックアップを書き出す」でファイルを保存できます。', more: 'プロフィールの写真、ビジョンボードの端末内画像、Buddyの設定や画像、家計簿はこのファイルに含まれません。元の画像も保管してください。' },
+    { q: '機種変更・別の端末に移すには？', a: '同期を有効にしている場合は、新しい端末で同じGoogleアカウントにログインします。同期していない場合はバックアップを復元してください。', more: '家計簿は移行されません。端末だけに保存した写真は選び直してください。友達調整の履歴は発行した端末から開きます。' },
     { q: 'ホーム画面に置ける？（アプリみたいに）', a: 'できます。ブラウザの「ホーム画面に追加」で、アプリのように全画面で開けます。', more: 'iPhoneはSafariの共有ボタン →「ホーム画面に追加」。Androidはメニュー →「ホーム画面に追加」。' },
   ]],
   ['基本の使い方', [
@@ -2697,6 +2702,12 @@ const HELP_FAQ = [
     { q: 'タイマーの使い方は？', a: 'タスクの▶から集中タイマーを開けます。所要時間がなくても、時間を選ぶかカウントアップで計れます。完了すると、実際にかかった時間で開始・終了時刻を自動で記録します。', more: '同時に動かせるタイマーは1つ。アプリを閉じても続き、開き直すと残り時間が復元されます。' },
     { q: 'サブ項目（詳細）って何？', a: '大きなタスクの中に小さな項目をぶら下げられます。例：「読書」の中に本の名前。作成・編集画面で追加でき、チェックで1つずつ完了できます。', more: 'サブ項目はNotion連携にも反映されます（メモ欄に「【タスク名｜詳細】」の形で）。' },
     { q: 'ルーティン（習慣）は？', a: '毎日・平日・曜日ごとなど、繰り返すことをまとめて管理できます。達成を続けると連続記録が伸びます。', more: '「タスク型」（歯みがき等の習慣）と「予定型」（出勤・休み等）があります。やめるときは「今日以降だけやめる（過去は残す）」も選べます。' },
+  ]],
+  ['家計簿', [
+    { q: '家計簿はどこから開く？', a: '下部ナビか、今日・カレンダーの左上メニューから「家計簿」を開きます。', more: '設定 → 見た目・表示 → 表示する項目で、下部ナビの家計簿を表示・非表示にできます。' },
+    { q: '支出や収入を記録するには？', a: '「入力」で支出か収入を選び、金額・日付・カテゴリと必要ならメモを入れて記録します。専用カレンダーで日付を選び、明細を押すと編集・削除できます。', more: 'カテゴリは「＋ 追加」で名前・アイコン・色を選びます。後から家計簿の「メニュー」で編集できます。' },
+    { q: '過去の収支や予算の残りを見たい', a: '「レポート」で月を切り替え、支出・収入それぞれの内訳を確認します。「予算」は月全体と支出カテゴリ別に金額を入力し、下の「予算を保存」を押します。', more: '空欄で保存すると、その項目の予算を解除します。' },
+    { q: '家計簿はどこに保存される？', a: 'この端末のこのブラウザだけに保存されます。ログインを切り替えても同じ家計簿が開きます。', more: '予定、共有、同期、通常のバックアップには含まれません。サイトデータを消すと失われ、機種変更でも自動移行されません。' },
   ]],
   ['日程調整（スケジュール調整）', [
     { q: '調整リンクの発行が進まないときは？', a: 'ログイン、予定名、これからの空き日時を確認します。「発行中」の間は重ねて押す必要はありません。画面を閉じても、発行が完了したら同じ端末の「友達と調整」から開けます。', more: '「戻る」で入力画面へ、「×」で時間割へ戻ります。すでに発行したリンクは「この端末で発行したリンク」から開けます。' },
@@ -9263,7 +9274,7 @@ $('#tidy-scrim')?.addEventListener('click', (e) => { if (e.target === e.currentT
 /* ========== v15: ホーム表示のON/OFF（使わないビュー・タブを隠す） ========== */
 
 const HIDE_VIEWS = [['week', '週ビュー'], ['grid', '時間ビュー'], ['year', '年ビュー']];
-const HIDE_NAVS = [['insights', '振り返り'], ['anniv', '記念日'], ['people', 'プロフィール帳'], ['tasks', 'タスク'], ['routines', 'ルーティン'], ['memories', '思い出']];
+const HIDE_NAVS = [['insights', '振り返り'], ['anniv', '記念日'], ['people', 'プロフィール帳'], ['tasks', 'タスク'], ['routines', 'ルーティン'], ['ledger', '家計簿'], ['memories', '思い出']];
 const NAV_SCREEN = { people: 'peoplebook', tasks: 'tasklist', memories: 'memories' }; // data-nav と画面名が違うものだけ対応表
 // 日ビューに出るカード（後から追加された機能ぶんも隠せるように）
 function hideSections() { return [['sleep', '睡眠の記録'], ['daylog', dayLogName()]]; }
@@ -9288,7 +9299,7 @@ function applyVisibility() {
   if (nav) nav.classList.toggle('is-dense', nav.querySelectorAll('button:not([hidden])').length >= 7);
   // 隠したビュー・画面を今開いていたら安全な場所へ退避
   if (h[`view:${ui.view}`] && ui.screen === 'cal' && !(ui.schedMode && ui.view === 'grid')) ui.view = 'day';
-  if (h[`nav:${ui.screen}`]) { ui.screen = 'cal'; }
+  if (ui.screen !== 'ledger' && h[`nav:${ui.screen}`]) { ui.screen = 'cal'; }
   for (const [nav, scr] of Object.entries(NAV_SCREEN)) { // data-navと画面名が違うもの（タスク等）
     if (h[`nav:${nav}`] && ui.screen === scr) ui.screen = 'cal';
   }
