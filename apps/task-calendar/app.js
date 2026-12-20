@@ -288,18 +288,21 @@ if (!Array.isArray(db.calendars) || db.calendars.length === 0) {
 function persistLocal() {
   try {
     localStorage.setItem(STORAGE_V2, JSON.stringify(db));
+    return true;
   } catch (err) {
     console.warn('Task Calendar: failed to save', err); // keep working in-memory
+    return false;
   }
 }
 function save() {
   if (db.settings.mirrorShared) syncSharedMirrors(); // 共有の予定を自分のカレンダーにも控える（設定ON時）
   db.updatedAt = Date.now();
-  persistLocal();
+  const stored = persistLocal();
   scheduleCloudPush(); // ログイン中ならクラウドへも（デバウンス）
   scheduleSharedPush(); // 共有カレンダーの変更も（デバウンス・差分があるときだけ書く）
   scheduleNotionPush(); // Notion連携ONなら未反映の日を（デバウンス）
   scheduleMeetSync(); // 予約リンクの候補から、埋まった枠を外す（デバウンス）
+  return stored;
 }
 
 /* ========== ui state (not persisted) ========== */
@@ -4058,7 +4061,7 @@ function renderPeopleBookResults(names = allPeopleNames(), groups = peopleGroups
     star.setAttribute('aria-label', pmeta.favorite ? `${name}のお気に入りを外す` : `${name}をお気に入りにする`);
     star.innerHTML = ICONS.star;
     star.addEventListener('click', () => togglePeopleFavorite(name));
-    row.append(star, el('span', 'person-av', (name || '?').trim().slice(0, 1)));
+    row.append(star, profileAvatar(name));
 
     const open = el('button', 'peoplebook-open');
     open.type = 'button';
@@ -4108,7 +4111,7 @@ function renderPeopleSection(container, keys, periodLabel) {
   for (const [name, c] of list) {
     const row = el('button', 'person-row');
     row.type = 'button';
-    const av = el('span', 'person-av', (name || '?').trim().slice(0, 1));
+    const av = profileAvatar(name);
     row.append(av);
     row.append(el('span', 'person-name', name));
     row.append(el('span', 'person-count mono', `${c}回`));
@@ -4123,7 +4126,7 @@ function openPerson(name) {
   ui.prevScreen = ui.screen;
   ui.screen = 'person';
   // 何か書いてあるときは「読む」から。まだ空っぽなら入力欄をそのまま開く
-  ui.personEdit = profileFilled(name).length === 0;
+  ui.personEdit = !personProfile(name)._avatar && profileFilled(name).length === 0;
   renderAll();
 }
 function personProfile(name) {
@@ -4176,7 +4179,7 @@ function buildProfileView(name, prof) {
   card.append(edit);
 
   const hero = el('div', 'prof-hero');
-  const av = el('span', 'prof-av', (name || '?').trim().slice(0, 1));
+  const av = profileAvatar(name,'prof-av');
   hero.append(av);
   const heroText = el('div', 'prof-hero-txt');
   heroText.append(el('p', 'prof-nick', val('nick') || name));
@@ -4267,6 +4270,7 @@ function buildProfileGuestbookView(name, prof) {
 function buildProfileEdit(name, prof) {
   const card = el('div', 'card');
   card.append(el('p', 'section-label', 'プロフィール帳'));
+  card.append(profileAvatarPicker(name,prof));
   const membership = el('fieldset', 'profile-membership');
   membership.append(el('legend', 'f-label', 'グループ'));
   peopleGroups().forEach((group) => {
@@ -4365,7 +4369,7 @@ function buildProfileEdit(name, prof) {
   done.type = 'button';
   done.addEventListener('click', () => {
     save();
-    if (!profileFilled(name).length) { flashToast('まだ何も書かれていません'); return; }
+    if (!personProfile(name)._avatar && !profileFilled(name).length) { flashToast('まだ何も書かれていません'); return; }
     ui.personEdit = false;
     renderPerson();
     $('#person-body').scrollIntoView({ block: 'start' });
@@ -6820,19 +6824,23 @@ async function vbImageUrl(key) {
     return url;
   } catch (err) { return null; }
 }
-function vbShrink(file) { // 長辺1280pxへ縮小してJPEG化
+function vbShrink(file, maxSide = 1280, square = false) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
-      const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
-      const cv = document.createElement('canvas');
-      cv.width = Math.max(1, Math.round(img.width * scale));
-      cv.height = Math.max(1, Math.round(img.height * scale));
-      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-      URL.revokeObjectURL(img.src);
-      cv.toBlob((b) => (b ? resolve(b) : reject(new Error('encode failed'))), 'image/jpeg', 0.82);
+      try {
+        const side = Math.min(img.width, img.height);
+        const w = square ? side : img.width, h = square ? side : img.height;
+        const scale = Math.min(1, maxSide / Math.max(w,h));
+        const cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(w * scale));
+        cv.height = Math.max(1, Math.round(h * scale));
+        cv.getContext('2d').drawImage(img, (img.width-w)/2, (img.height-h)/2, w,h, 0,0, cv.width,cv.height);
+        cv.toBlob(b => b ? resolve(b) : reject(new Error('encode failed')), square ? 'image/webp' : 'image/jpeg', 0.82);
+      } catch (err) { reject(err); }
+      finally { URL.revokeObjectURL(img.src); }
     };
-    img.onerror = () => reject(new Error('image load failed'));
+    img.onerror = () => { URL.revokeObjectURL(img.src); reject(new Error('image load failed')); };
     img.src = URL.createObjectURL(file);
   });
 }
