@@ -32,7 +32,7 @@
   function snapshot(source) {
     const defaults = { palette: '', theme: 'auto', toggleAnimal: selectedSwitch(source), styleVariant: 'round', cardMaterial: 'auto', navStyle: 'auto', navIcons: 'standard', accent: 'green', font: 'gothic' };
     return Object.fromEntries(Object.keys(labels).map(key => {
-      const value = source[key];
+      const value = key === 'palette' ? currentPalette(source) : source[key];
       return [key, typeof value === 'string' && Object.hasOwn(options[key], value) ? value : defaults[key]];
     }));
   }
@@ -47,6 +47,7 @@
     return b;
   }
   function applyFavorite(f, index) {
+    delete db.settings.paletteRotation;
     db.settings.designFavoriteIndex = index;
     Object.assign(db.settings, snapshot(f.look));
     applyPalette(); applyTheme(); applyFont(); applyStyle();
@@ -252,7 +253,42 @@
     choice.prepend(icon);
     $('#nav-options').append(choice);
   }
+  const interval = $('#rotation-interval'), group = $('#rotation-group');
+  const groups = {
+    '全デザイン': PALETTES.map(p => p.id),
+    'イラスト8種': PALETTES.filter(p => p.image).map(p => p.id),
+    ...categories,
+  };
+  interval.add(new Option('オフ', 'off'));
+  for (const [value, label] of Object.entries(ROTATION_INTERVALS)) interval.add(new Option(label, value));
+  for (const label of Object.keys(groups)) group.add(new Option(label, label));
+  function setRotation() {
+    const settings = db.settings;
+    settings.palette = currentPalette();
+    if (interval.value === 'off') delete settings.paletteRotation;
+    else {
+      settings.paletteRotation = {
+        interval: interval.value, group: group.value, ids: groups[group.value], start: Date.now(),
+      };
+    }
+    if (Object.hasOwn(categories, group.value)) category = group.value;
+    save(); refreshRotation();
+  }
+  interval.onchange = group.onchange = setRotation;
+  function refreshRotationFields() {
+    const r = db.settings.paletteRotation;
+    const { next } = paletteAt(db.settings);
+    interval.value = next ? r.interval : 'off';
+    group.value = next && Object.hasOwn(groups, r.group) ? r.group : '全デザイン';
+    group.disabled = !next;
+    $('#rotation-state').textContent = next ? ROTATION_INTERVALS[r.interval] : 'オフ';
+    const when = next && new Date(next).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    $('#rotation-hint').textContent = next
+      ? `次の切り替えは${when}。配色やお気に入りを自分で選ぶと停止します。`
+      : '間隔を選ぶと配色が順番に変わります。24時間ごとは設定した時刻、毎日は午前0時に切り替わります。';
+  }
   function refresh() {
+    refreshRotationFields();
     const now = snapshot(db.settings);
     for (const b of $('#material-options').children) b.setAttribute('aria-pressed', String(now.cardMaterial === b.dataset.finish));
     for (const b of $('#nav-options').children) b.setAttribute('aria-pressed', String(now.navStyle === b.dataset.navChoice));

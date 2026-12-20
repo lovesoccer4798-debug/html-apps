@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v121';
+const APP_VERSION = 'v122';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -746,9 +746,36 @@ const PALETTES = [
   { id: 'atelier', name: 'アトリエ', sub: 'Atelier', bg: '#f1f1f1', surface: '#ffffff', accent: '#f2cf45', line: '#292929' },
 ];
 const toggleAnimals = { bird: '小鳥', squirrel: 'リス', sheep: 'ひつじ', poodle: 'トイプードル', sky: '太陽と月', mono: '白黒すりガラス', match: 'テーマ連動' };
+const ROTATION_INTERVALS = {
+  '3': '3時間ごと', '6': '6時間ごと', '12': '12時間ごと', '24': '24時間ごと',
+  day: '毎日 0時', threeDays: '3日ごと 0時',
+};
+function paletteAt(settings, now = Date.now()) {
+  const base = settings.palette || '';
+  const r = settings.paletteRotation;
+  if (!r || !Object.hasOwn(ROTATION_INTERVALS, r.interval) || !Number.isFinite(r.start) || !Array.isArray(r.ids)) return { id: base };
+  const ids = r.ids.filter(id => PALETTES.some(p => p.id === id));
+  if (!ids.length) return { id: base };
+  let steps, next;
+  if (r.interval === 'day' || r.interval === 'threeDays') {
+    const span = r.interval === 'day' ? 1 : 3;
+    const start = new Date(r.start);
+    const localDay = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+    steps = Math.max(0, Math.floor((localDay(new Date(now)) - localDay(start)) / (span * 86400000)));
+    next = new Date(start.getFullYear(), start.getMonth(), start.getDate() + (steps + 1) * span).getTime();
+  } else {
+    const period = Number(r.interval) * 3600000;
+    steps = Math.max(0, Math.floor((now - r.start) / period));
+    next = r.start + (steps + 1) * period;
+  }
+  return { id: ids[(Math.max(0, ids.indexOf(base)) + steps) % ids.length], next };
+}
+function currentPalette(settings = db.settings) {
+  return paletteAt(settings).id;
+}
 function selectedSwitch(settings) {
   if (Object.hasOwn(toggleAnimals, settings.toggleAnimal)) return settings.toggleAnimal;
-  return PALETTES.some(p => p.id === settings.palette && p.glass) ? 'bird' : 'mono';
+  return PALETTES.some(p => p.id === currentPalette(settings) && p.glass) ? 'bird' : 'mono';
 }
 function syncToggleAnimals() {
   const toggle = $('#theme-toggle');
@@ -774,8 +801,19 @@ for (const [id, name] of Object.entries(toggleAnimals)) {
   });
   $('#toggle-animals').append(choice);
 }
+let paletteTimer;
+function refreshRotation() {
+  applyPalette();
+  if ($('#wardrobe')?.open) {
+    renderPaletteGrid();
+    $('#wardrobe').dispatchEvent(new Event('designrefresh'));
+  }
+}
 function applyPalette() {
-  const p = db.settings.palette;
+  clearTimeout(paletteTimer);
+  const state = paletteAt(db.settings);
+  const p = state.id;
+  if (state.next) paletteTimer = setTimeout(refreshRotation, Math.min(2147483647, Math.max(50, state.next - Date.now())));
   const palette = PALETTES.find(item => item.id === (p || ''));
   document.documentElement.toggleAttribute('data-glass', !!palette?.glass);
   const material = db.settings.cardMaterial;
@@ -821,7 +859,7 @@ const TIMER_TOP = {
   night: '#07122d', onsen: '#f7f2ea', forest: '#eef7ed', aquarium: '#082d32',
 };
 function screenTopColor() {
-  const pal = db.settings.palette;
+  const pal = currentPalette();
   const dark = effectiveDark();
   if (pal && PALETTE_TOP[pal]) return PALETTE_TOP[pal][dark ? 'dark' : 'light'];
   const v = getComputedStyle(document.documentElement).getPropertyValue('--tc-bg').trim();
@@ -1632,6 +1670,9 @@ function renderGrid(body) {
       const label = el('label','sched-limit-label','上限');
       label.append(limit, el('span','','次の予定か日末まで'));
       row.append(label);
+      if (matchMedia('(any-pointer: fine)').matches) {
+        bar.querySelector('.sched-hint').textContent = `下にドラッグして15分単位で選択（${ui.schedSlots.length}/5）。クリックで自動選択・解除。`;
+      }
     }
     const copyBtn = el('button', 'cta sched-copy', '定型文をコピー');
     copyBtn.type = 'button';
@@ -1763,6 +1804,7 @@ function renderGrid(body) {
       col.append(ln);
     }
     // 空きスロットのタップ → 時間枠（下書き）を出してつまみで調整 → 予定として追加
+    if (ui.schedMode && !ui.schedDur) enableFreeSelection(col, key);
     // Scheduling taps add candidates; tapping an existing candidate removes it.
     col.addEventListener('click', (e) => {
       if (e.target.closest('.tg-item') || e.target.closest('.tg-draft') || e.target.closest('.tg-sched')) return;
@@ -1775,7 +1817,8 @@ function renderGrid(body) {
       const sb = el('button', 'tg-sched');
       sb.type = 'button';
       sb.style.top = `${(s.startMin / 60) * TG_HOUR_H + 1}px`;
-      sb.style.height = `${Math.max(20, (s.durMin / 60) * TG_HOUR_H - 2)}px`;
+      sb.style.height = `${(s.durMin / 60) * TG_HOUR_H - 2}px`;
+      if (s.durMin < 30) sb.classList.add('is-short');
       sb.append(el('span', 'tg-sched-t mono', `${tgMinToStr(s.startMin)}〜${tgMinToStr(s.startMin + s.durMin)}`));
       sb.addEventListener('click', (e) => { e.stopPropagation(); ui.schedSlots = ui.schedSlots.filter((x) => x !== s); renderAll(); });
       col.append(sb);
@@ -1836,23 +1879,104 @@ const SCHED_TPL_DEFAULT = `以下の日程でご都合いかがでしょうか�
 
 ご都合が難しければ、他の日程もお送りします！`;
 
-function schedAddSlot(key, y) {
-  if (ui.schedSlots.length >= 5) { flashToast('候補は5つまでです（タップで解除できます）'); return; }
-  const startMin = Math.max(0, Math.round((y / TG_HOUR_H) * 2) * 30);
-  let endMin = startMin + (ui.schedDur || ui.schedMax);
-  if (ui.schedDur && endMin > 1440) { flashToast('日付をまたぐ候補は選べません'); return; }
-  endMin = Math.min(1440, endMin);
-  for (const it of itemsFor(key)) {
-    if (!it.time) continue;
+function schedCandidate(key, startMin, endMin) {
+  if (ui.schedSlots.length >= 5) return { error: '候補は5つまでです（タップで解除できます）' };
+  if (ui.schedDur && endMin > 1440) return { error: '日付をまたぐ候補は選べません' };
+  endMin = Math.min(1440, endMin, startMin + (ui.schedDur || ui.schedMax));
+  const busy = itemsFor(key).filter(it => it.time).map(it => {
     const start = tgStrToMin(it.time);
-    const end = it.timeEnd ? tgStrToMin(it.timeEnd) : start + (it.minutes || 60);
+    return { start, end: it.timeEnd ? tgStrToMin(it.timeEnd) : start + (it.minutes || 60) };
+  });
+  if (!ui.schedDur) {
+    for (const s of ui.schedSlots) {
+      if (s.key === key) busy.push({ start: s.startMin, end: s.startMin + s.durMin });
+    }
+  }
+  for (const {start, end} of busy) {
     if (startMin >= end || start >= endMin) continue;
-    if (ui.schedDur || start <= startMin) { flashToast('その時間には予定があります'); return; }
+    if (ui.schedDur || start <= startMin) return { error: 'その時間には予定または候補があります' };
     endMin = start;
   }
-  if (endMin - startMin < 15) { flashToast('15分以上空いている時間を選んでください'); return; }
-  ui.schedSlots.push({ key, startMin, durMin: endMin - startMin });
+  if (endMin - startMin < 15) return { error: '15分以上空いている時間を選んでください' };
+  return { key, startMin, durMin: endMin - startMin };
+}
+function schedAddSlot(key, y) {
+  const start = Math.max(0, Math.round((y / TG_HOUR_H) * 2) * 30);
+  const slot = schedCandidate(key, start, start + (ui.schedDur || ui.schedMax));
+  if (slot.error) return flashToast(slot.error);
+  ui.schedSlots.push(slot);
   renderAll();
+}
+function enableFreeSelection(col, key) {
+  col.classList.add('is-free');
+  let suppressClick = false;
+  col.addEventListener('click', e => {
+    if (suppressClick && e.detail) e.stopImmediatePropagation();
+    suppressClick = false;
+  }, true);
+  col.addEventListener('pointerdown', down => {
+    suppressClick = false;
+    if (down.button !== 0 || down.pointerType !== 'mouse' || down.target !== col) return;
+    const snap = y => Math.round(gridY(col, y) / (TG_HOUR_H / 4)) * 15;
+    const start = Math.max(0, Math.min(1425, snap(down.clientY)));
+    const preview = el('div', 'tg-sched is-preview');
+    const label = el('span', 'tg-sched-t mono');
+    preview.append(label);
+    if (start < 45) preview.classList.add('near-top');
+    preview.style.top = `${start * TG_HOUR_H / 60}px`;
+    let lastY = down.clientY, frame, slot;
+    const controller = new AbortController();
+    const on = (target, type, listener) => target.addEventListener(type, listener, { signal: controller.signal });
+    const cancel = () => {
+      controller.abort();
+      cancelAnimationFrame(frame);
+      preview.remove();
+      if (col.hasPointerCapture(down.pointerId)) col.releasePointerCapture(down.pointerId);
+    };
+    function update() {
+      if (!col.isConnected) return cancel();
+      const end = Math.max(start + 15, snap(lastY));
+      slot = schedCandidate(key, start, end);
+      preview.style.height = `${(slot.durMin || 15) * TG_HOUR_H / 60}px`;
+      label.textContent = slot.error || `${tgMinToStr(start)}〜${tgMinToStr(start + slot.durMin)}`;
+      preview.classList.toggle('is-invalid', !!slot.error);
+    }
+    function autoScroll() {
+      if (!col.isConnected) return cancel();
+      const delta = lastY > innerHeight - 36 ? 8 : lastY < 36 ? -8 : 0;
+      if (!delta) return;
+      const top = scrollY;
+      scrollBy(0, delta);
+      if (scrollY === top) return;
+      update();
+      frame = requestAnimationFrame(autoScroll);
+    }
+    col.setPointerCapture(down.pointerId);
+    on(col, 'pointermove', e => {
+      if (e.pointerId !== down.pointerId) return;
+      if (!suppressClick && Math.abs(e.clientY - down.clientY) < 5) return;
+      suppressClick = true;
+      if (e.clientY < down.clientY && !slot) return;
+      lastY = e.clientY;
+      if (!preview.isConnected) col.append(preview);
+      update();
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(autoScroll);
+    });
+    on(col, 'pointerup', e => {
+      if (e.pointerId !== down.pointerId) return;
+      if (slot) { lastY = e.clientY; update(); }
+      cancel();
+      if (!slot) return;
+      if (slot.error) return flashToast(slot.error);
+      ui.schedSlots.push(slot);
+      renderAll();
+    });
+    on(col, 'pointercancel', cancel);
+    on(col, 'lostpointercapture', cancel);
+    on(window, 'blur', cancel);
+    on(window, 'keydown', e => { if (e.key === 'Escape') { suppressClick = true; cancel(); } });
+  });
 }
 
 function schedText(srcSlots) {
@@ -2468,7 +2592,7 @@ const HELP_FAQ = [
     { q: '友達と調整するには？', a: 'メニュー → スケジュール調整で候補を1〜5つ選び、「友達と調整」をタップ。予定名、回答人数（1〜30人）、複数選択か1つだけかを決めて「調整リンクを発行」を押します。', more: '「案内文をコピー」で日時とリンクをまとめて送れます。コピーできないときは「案内文を見る」を開き、本文を長押ししてください。' },
     { q: '友達の回答や備考は誰が見られる？', a: 'リンクを知る全員がニックネーム、○×、備考を見られます。ログイン不要で、全て不可でも回答できます。備考は任意で200文字までです。', more: '同じ日時を何人でも選べます。回答は1人1回で、送信後は変更できません。同じニックネームは使えません。' },
     { q: '発行した友達調整のリンクに戻りたい', a: '発行した端末で「スケジュール調整 → 友達と調整」を開き、履歴の予定名を選びます。候補の選び直しは不要です。「回答を更新」で最新の集計を確認できます。', more: '主催者が日時を選び「確定して予定に追加」を押すと自分のマイカレンダーに登録されます。参加者への自動メールはありません。' },
-    { q: '5時間の空きや120分を選ぶには？', a: '30・60・90・120分のほか、「自由」では上限を15分〜12時間で指定できます。初期値は5時間です。', more: '自由枠は次の予定・タスクか日末までで短くなります。開始は30分単位です。置いた候補をもう一度タップすると解除できます。' },
+    { q: '5時間の空きや120分を選ぶには？', a: '30・60・90・120分のほか、「自由」では上限を15分〜12時間で指定できます。初期値は5時間です。', more: 'PCは下にドラッグして15分単位で選べます。タップは30分単位で開始。次の予定・タスク・候補や日末までで短くなります。置いた候補をもう一度タップすると解除できます。' },
     { q: '1対1の予約と自動案内の違いは？', a: '「リンクを発行」は相手が1つ選んだら確定する予約です。「自動案内リンク」は主催者のGoogle追加連携後、確定した予定の登録とメール案内を行います。', more: '候補だけ伝えたい場合は「定型文をコピー」。友達と複数人で投票する場合は「友達と調整」を使います。' },
   ]],
   ['予定・タスクと振り返り', [
@@ -2483,6 +2607,7 @@ const HELP_FAQ = [
     { q: '誕生日を記念日フォルダにまとめたい', a: '「記念日 → ＋ フォルダ」で「誕生日」を作成。記念日の追加・編集でフォルダを選び保存します。フォルダを解除しても中の記念日は未分類に残ります。', more: '個別に通知日を選べます。通知の設定と端末の許可も確認してください。タブがない場合は「設定 → 見た目・表示 → 表示する項目」で表示します。' },
   ]],
   ['プロフィール帳', [
+    { q: 'プロフィール帳で本名の登録やピン留めをするには？', a: '「プロフ」で人を開き「編集」から本名と呼び方を別々に記録できます。本名でも検索できます。', more: '星はお気に入りの絞り込みに使います。「すべて」の先頭に固定するときは右端のピンを押します。もう一度押すと解除できます。' },
     { q: 'プロフィールの頭文字を写真や動物にしたい', a: '「プロフ」で人を開き「編集」から写真か6種類のキャラクターを選びます。「頭文字に戻す」で解除できます。', more: '写真はこの端末にだけ保存されます。別の端末では頭文字が表示されます。' },
     { q: 'プロフィール帳を友達に書いてもらえる？', a: 'プロフィールから本人記入用リンクを発行して渡せます。誕生日・血液型・MBTI・恋愛MBTI・好きな人の質問は任意です。自分用メモと回答は別々に表示されます。' },
   ]],
@@ -2495,7 +2620,7 @@ const HELP_FAQ = [
     { q: 'Buddyの送信内容や会話は残る？', a: 'AIに送るのは入力した文章と直近のAI会話、名前・呼ばれ方・口調です。日記・予定・写真や端末内のやり取りを自動で送りません。', more: '会話は画面を閉じると消えます。AIが使えない場合は同意を外して端末内の応答に切り替えられます。' },
   ]],
   ['共有・同期（家族や友達と）', [
-    { q: '写真と一緒に思い出だけを共有したい', a: '設定 → 連携・同期 → 思い出シェアカレンダーから作成し、参加してほしい人を招待します。作成・参加すると「思い出」を開けます。', more: 'ここに登録する写真は参加者と共有されます。自分用のプロフィール写真とは保存先が異なります。' },
+    { q: '写真と一緒に思い出だけを共有したい', a: '設定 → 連携・同期 → 思い出シェアカレンダーから作成し、参加してほしい人を招待します。作成・参加すると「思い出」を開けます。', more: '参加者はログインし、設定 → 連携・同期 → 共有カレンダーの「招待コードで参加」へ。参加直後は編集できます。写真は1件4枚、カレンダー全体で100枚まで。メモを「共有しない」にしても写真は共有されます。' },
     { q: '家族や友達と一緒に使える？', a: '使えます。アプリのURLを教えれば、相手も自分のデータで独立して使えます。', more: '予定を「一緒に見る」には共有カレンダー機能を使います（設定 →「連携・同期」→「共有カレンダー」で作成し、招待コードを渡す）。' },
     { q: 'リンクを共有したら個人情報は漏れない？', a: '共有先にご注意ください。友達調整ではリンクを知る全員が予定名、候補日時、ニックネーム、○×、備考、確定日時を確認できます。', more: 'プロフィール帳の本人記入リンクも、リンクを知る人が回答を読めます。共有カレンダーは参加者に予定の内容が見えます。' },
     { q: '無料のまま何人まで使える？', a: '友達調整は1リンクあたり1〜30人です。サービス全体の無料枠は、人数だけでなく読み書きの回数や保存量で変わります。', more: '' },
@@ -2515,6 +2640,7 @@ const HELP_FAQ = [
   ]],
   ['見た目・こまったとき', [
     { q: 'Buddyの見た目や名前を変えたい', a: '設定で「Buddy」を開き、相棒・名前・呼ばれ方・話し方を変えられます。自分のPNG・WebP画像（2MBまで）も使えます。', more: '画面に浮かぶ相棒はドラッグして移動できます。位置と画像はこのブラウザに保存されます。' },
+    { q: '背景を自動で変えたい', a: '設定 → 見た目・表示 → デザイン・着せ替え → 配色デザイン → 背景の自動切り替えで、間隔を選んでから対象を選びます。', more: '3・6・12・24時間は設定時刻から、毎日・3日ごとは午前0時に切り替えます。閉じていた間の分は次に開いたときに反映します。手動で配色やお気に入りを選ぶと停止します。' },
     { q: 'タイマーのデザインを変えたい', a: '設定 → 見た目・表示 → タイマーのデザインを開きます。シャボン日和、花筏、スタジオ 01、喫茶プリンなどから選べます。', more: '配色と別に選べます。カウントアップは標準のリング表示です。' },
     { q: '色やデザインを変えたい', a: '設定 → 見た目・表示 → デザイン・着せ替えで配色・フォント・形・アクセント・昼夜スイッチを変更できます。組み合わせはお気に入りに保存できます。', more: '春夏秋冬・風林火山は昼と夜で絵が変わります。全36配色で「カードの質感」をすりガラスにできます。「下部ナビ・アイコン」でバナーとアイコンを別々に選べます。右上の昼夜スイッチを長押しするとお気に入りを呼び出せます。' },
     { q: '設定が多くて目的の項目が見つからない', a: '設定はカテゴリ別に折りたたまれています。見出しをタップで開閉。目的のカテゴリだけ開いて使ってください。', more: '' },
@@ -3725,6 +3851,7 @@ const PROFILE_TYPES = [
 ];
 const PROFILE_FIELDS = [
   { key: 'nick', label: '呼び方（ニックネーム）', ph: '例：むらやん' },
+  { key: 'realName', label: '本名（任意）', ph: '例：村上 陽太' },
   { key: 'relation', label: '関係性', ph: '例：大学の友だち・同僚・家族' },
   { key: 'birthday', label: '誕生日', ph: '例：2001/12/18（年を入れると年齢を自動計算）' },
   ...PROFILE_TYPES,
@@ -3758,7 +3885,7 @@ const PROFILE_GUESTBOOK_FIELDS = [
   { key: 'message', label: '最後にひとこと', ph: '自由にどうぞ' },
 ];
 // 見出しに使う「その人の顔」ぶん（ヘッダーに小さく並べる）と、読み物ぶん（ブロックで見せる）
-const PROFILE_HEAD_KEYS = ['nick', 'relation', 'age', 'birthday'];
+const PROFILE_HEAD_KEYS = ['nick', 'realName', 'relation', 'age', 'birthday'];
 function profileStoryFields() { return PROFILE_FIELDS.filter((f) => !PROFILE_HEAD_KEYS.includes(f.key)); }
 function profileLinks(prof) {
   prof._links = prof._links && typeof prof._links === 'object' ? prof._links : {};
@@ -3892,7 +4019,7 @@ function openGroupMembers(group) {
   const candidates = allPeopleNames().filter((name) => !personMeta(name).groups.includes(group));
   candidates.forEach((name) => {
     const label = el('label', 'sync-toggle');
-    label.dataset.search = `${name} ${personProfile(name).nick || ''}`.toLowerCase();
+    label.dataset.search = `${name} ${personProfile(name).nick || ''} ${personProfile(name).realName || ''}`.toLowerCase();
     const input = document.createElement('input');
     input.type = 'checkbox';
     input.addEventListener('change', () => {
@@ -3966,7 +4093,7 @@ function kanaBucket(name) {
 function peopleSearchText(name, prof, groups) {
   const links = profileLinks(prof);
   const guest = profileGuestbook(prof).flatMap((r) => Object.values(r.answers || {}));
-  return [name, prof.nick, prof.relation, prof.birthday, prof.age, prof.personality, prof.likes, prof.met, prof.next, prof.memory, ...Object.values(links), ...guest, ...(groups || [])]
+  return [name, prof.realName, prof.nick, prof.relation, prof.birthday, prof.age, prof.personality, prof.likes, prof.met, prof.next, prof.memory, ...Object.values(links), ...guest, ...(groups || [])]
     .join(' ')
     .toLowerCase();
 }
@@ -4009,7 +4136,7 @@ function renderPeopleBook() {
   const searchInput = document.createElement('input');
   searchInput.type = 'search';
   searchInput.id = 'peoplebook-search';
-  searchInput.placeholder = '名前・呼び方・関係性・メモから検索';
+  searchInput.placeholder = '名前・本名・呼び方・メモから検索';
   searchInput.value = ui.peopleQuery || '';
   searchInput.addEventListener('input', () => {
     ui.peopleQuery = searchInput.value;
@@ -4099,7 +4226,9 @@ function renderPeopleBookResults(names = allPeopleNames(), groups = peopleGroups
     if (ui.peopleKana && it.kana !== ui.peopleKana) return false;
     return true;
   }).sort((a, b) => {
-    if (!!b.meta.favorite !== !!a.meta.favorite) return Number(!!b.meta.favorite) - Number(!!a.meta.favorite);
+    if (ui.peopleGroup === 'all' && !!b.meta.pinned !== !!a.meta.pinned) {
+      return Number(!!b.meta.pinned) - Number(!!a.meta.pinned);
+    }
     return a.name.localeCompare(b.name, 'ja');
   });
 
@@ -4115,6 +4244,7 @@ function renderPeopleBookResults(names = allPeopleNames(), groups = peopleGroups
     const star = el('button', `peoplebook-star${pmeta.favorite ? ' is-on' : ''}`);
     star.type = 'button';
     star.setAttribute('aria-label', pmeta.favorite ? `${name}のお気に入りを外す` : `${name}をお気に入りにする`);
+    star.setAttribute('aria-pressed', String(!!pmeta.favorite));
     star.innerHTML = ICONS.star;
     star.addEventListener('click', () => togglePeopleFavorite(name));
     row.append(star, profileAvatar(name));
@@ -4131,7 +4261,17 @@ function renderPeopleBookResults(names = allPeopleNames(), groups = peopleGroups
     if (evCount) meta.append(el('span', 'peoplebook-count mono', `${evCount}件`));
     open.append(meta, el('span', 'person-chev'));
     open.addEventListener('click', () => openPerson(name));
-    row.append(open);
+    const pin = el('button', 'peoplebook-pin');
+    pin.type = 'button';
+    pin.setAttribute('aria-label', pmeta.pinned ? `${name}のピン留めを外す` : `${name}をすべての先頭にピン留め`);
+    pin.setAttribute('aria-pressed', String(!!pmeta.pinned));
+    pin.innerHTML = ICONS.pin;
+    pin.onclick = () => {
+      pmeta.pinned = !pmeta.pinned;
+      save();
+      renderPeopleBook();
+    };
+    row.append(open, pin);
 
     if (it.groups.length) {
       const picker = el('div', 'peoplebook-groups');
@@ -4146,16 +4286,7 @@ function renderPeopleBookResults(names = allPeopleNames(), groups = peopleGroups
     return row;
   };
 
-  const favorites = entries.filter((it) => it.meta.favorite);
-  const others = entries.filter((it) => !it.meta.favorite);
-  if (favorites.length && ui.peopleGroup !== 'favorite') {
-    card.append(el('p', 'peoplebook-section-title', 'お気に入り'));
-    favorites.forEach((it) => card.append(rowFor(it)));
-    if (others.length) card.append(el('p', 'peoplebook-section-title', 'すべて'));
-    others.forEach((it) => card.append(rowFor(it)));
-  } else {
-    for (const it of entries) card.append(rowFor(it));
-  }
+  for (const it of entries) card.append(rowFor(it));
   results.append(card);
 }
 function renderPeopleSection(container, keys, periodLabel) {
@@ -4239,7 +4370,8 @@ function buildProfileView(name, prof) {
   hero.append(av);
   const heroText = el('div', 'prof-hero-txt');
   heroText.append(el('p', 'prof-nick', val('nick') || name));
-  if (val('nick')) heroText.append(el('p', 'prof-realname', name));
+  if (val('realName')) heroText.append(el('p', 'prof-realname', val('realName')));
+  else if (val('nick')) heroText.append(el('p', 'prof-realname', name));
   const chips = el('div', 'prof-chips');
   if (val('relation')) chips.append(el('span', 'prof-chip', val('relation')));
   const ageTxt = profileAgeText(prof);
@@ -4371,6 +4503,7 @@ function buildProfileEdit(name, prof) {
     if (!f.multi) input.type = 'text';
     if (f.multi) input.rows = 2;
     input.className = 'prof-input';
+    input.setAttribute('aria-label', f.label);
     input.placeholder = f.ph || '';
     input.value = prof[f.key] || '';
     input.maxLength = f.multi ? 2000 : 60;
@@ -4850,7 +4983,7 @@ function renderPaletteGrid() {
   const grid = $('#palette-grid');
   if (!grid) return;
   grid.textContent = '';
-  const cur = db.settings.palette || '';
+  const cur = currentPalette();
   for (const p of PALETTES) {
     const card = el('button', `palette-card${cur === p.id ? ' is-active' : ''}`);
     card.dataset.material = p.id;
@@ -4875,6 +5008,7 @@ function renderPaletteGrid() {
     card.append(el('span', 'palette-sub', p.sub));
     if (cur === p.id) card.append(el('span', 'palette-check', '✓'));
     card.addEventListener('click', () => {
+      delete db.settings.paletteRotation;
       db.settings.palette = p.id || undefined;
       save(); applyPalette(); renderAll();
     });
@@ -9919,6 +10053,11 @@ if ('serviceWorker' in navigator) {
 }
 
 /* ========== init ========== */
+
+window.addEventListener('pageshow', () => { if (db.settings.paletteRotation) refreshRotation(); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && db.settings.paletteRotation) refreshRotation();
+});
 
 applyTheme();
 applyFont();
