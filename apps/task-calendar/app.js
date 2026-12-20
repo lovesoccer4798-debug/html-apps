@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v121';
+const APP_VERSION = 'v122';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -746,9 +746,36 @@ const PALETTES = [
   { id: 'atelier', name: 'アトリエ', sub: 'Atelier', bg: '#f1f1f1', surface: '#ffffff', accent: '#f2cf45', line: '#292929' },
 ];
 const toggleAnimals = { bird: '小鳥', squirrel: 'リス', sheep: 'ひつじ', poodle: 'トイプードル', sky: '太陽と月', mono: '白黒すりガラス', match: 'テーマ連動' };
+const ROTATION_INTERVALS = {
+  '3': '3時間ごと', '6': '6時間ごと', '12': '12時間ごと', '24': '24時間ごと',
+  day: '毎日 0時', threeDays: '3日ごと 0時',
+};
+function paletteAt(settings, now = Date.now()) {
+  const base = settings.palette || '';
+  const r = settings.paletteRotation;
+  if (!r || !Object.hasOwn(ROTATION_INTERVALS, r.interval) || !Number.isFinite(r.start) || !Array.isArray(r.ids)) return { id: base };
+  const ids = r.ids.filter(id => PALETTES.some(p => p.id === id));
+  if (!ids.length) return { id: base };
+  let steps, next;
+  if (r.interval === 'day' || r.interval === 'threeDays') {
+    const span = r.interval === 'day' ? 1 : 3;
+    const start = new Date(r.start);
+    const localDay = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+    steps = Math.max(0, Math.floor((localDay(new Date(now)) - localDay(start)) / (span * 86400000)));
+    next = new Date(start.getFullYear(), start.getMonth(), start.getDate() + (steps + 1) * span).getTime();
+  } else {
+    const period = Number(r.interval) * 3600000;
+    steps = Math.max(0, Math.floor((now - r.start) / period));
+    next = r.start + (steps + 1) * period;
+  }
+  return { id: ids[(Math.max(0, ids.indexOf(base)) + steps) % ids.length], next };
+}
+function currentPalette(settings = db.settings) {
+  return paletteAt(settings).id;
+}
 function selectedSwitch(settings) {
   if (Object.hasOwn(toggleAnimals, settings.toggleAnimal)) return settings.toggleAnimal;
-  return PALETTES.some(p => p.id === settings.palette && p.glass) ? 'bird' : 'mono';
+  return PALETTES.some(p => p.id === currentPalette(settings) && p.glass) ? 'bird' : 'mono';
 }
 function syncToggleAnimals() {
   const toggle = $('#theme-toggle');
@@ -774,8 +801,19 @@ for (const [id, name] of Object.entries(toggleAnimals)) {
   });
   $('#toggle-animals').append(choice);
 }
+let paletteTimer;
+function refreshRotation() {
+  applyPalette();
+  if ($('#wardrobe')?.open) {
+    renderPaletteGrid();
+    $('#wardrobe').dispatchEvent(new Event('designrefresh'));
+  }
+}
 function applyPalette() {
-  const p = db.settings.palette;
+  clearTimeout(paletteTimer);
+  const state = paletteAt(db.settings);
+  const p = state.id;
+  if (state.next) paletteTimer = setTimeout(refreshRotation, Math.min(2147483647, Math.max(50, state.next - Date.now())));
   const palette = PALETTES.find(item => item.id === (p || ''));
   document.documentElement.toggleAttribute('data-glass', !!palette?.glass);
   const material = db.settings.cardMaterial;
@@ -821,7 +859,7 @@ const TIMER_TOP = {
   night: '#07122d', onsen: '#f7f2ea', forest: '#eef7ed', aquarium: '#082d32',
 };
 function screenTopColor() {
-  const pal = db.settings.palette;
+  const pal = currentPalette();
   const dark = effectiveDark();
   if (pal && PALETTE_TOP[pal]) return PALETTE_TOP[pal][dark ? 'dark' : 'light'];
   const v = getComputedStyle(document.documentElement).getPropertyValue('--tc-bg').trim();
@@ -3725,6 +3763,7 @@ const PROFILE_TYPES = [
 ];
 const PROFILE_FIELDS = [
   { key: 'nick', label: '呼び方（ニックネーム）', ph: '例：むらやん' },
+  { key: 'realName', label: '本名（任意）', ph: '例：村上 陽太' },
   { key: 'relation', label: '関係性', ph: '例：大学の友だち・同僚・家族' },
   { key: 'birthday', label: '誕生日', ph: '例：2001/12/18（年を入れると年齢を自動計算）' },
   ...PROFILE_TYPES,
@@ -3758,7 +3797,7 @@ const PROFILE_GUESTBOOK_FIELDS = [
   { key: 'message', label: '最後にひとこと', ph: '自由にどうぞ' },
 ];
 // 見出しに使う「その人の顔」ぶん（ヘッダーに小さく並べる）と、読み物ぶん（ブロックで見せる）
-const PROFILE_HEAD_KEYS = ['nick', 'relation', 'age', 'birthday'];
+const PROFILE_HEAD_KEYS = ['nick', 'realName', 'relation', 'age', 'birthday'];
 function profileStoryFields() { return PROFILE_FIELDS.filter((f) => !PROFILE_HEAD_KEYS.includes(f.key)); }
 function profileLinks(prof) {
   prof._links = prof._links && typeof prof._links === 'object' ? prof._links : {};
@@ -3892,7 +3931,7 @@ function openGroupMembers(group) {
   const candidates = allPeopleNames().filter((name) => !personMeta(name).groups.includes(group));
   candidates.forEach((name) => {
     const label = el('label', 'sync-toggle');
-    label.dataset.search = `${name} ${personProfile(name).nick || ''}`.toLowerCase();
+    label.dataset.search = `${name} ${personProfile(name).nick || ''} ${personProfile(name).realName || ''}`.toLowerCase();
     const input = document.createElement('input');
     input.type = 'checkbox';
     input.addEventListener('change', () => {
@@ -3966,7 +4005,7 @@ function kanaBucket(name) {
 function peopleSearchText(name, prof, groups) {
   const links = profileLinks(prof);
   const guest = profileGuestbook(prof).flatMap((r) => Object.values(r.answers || {}));
-  return [name, prof.nick, prof.relation, prof.birthday, prof.age, prof.personality, prof.likes, prof.met, prof.next, prof.memory, ...Object.values(links), ...guest, ...(groups || [])]
+  return [name, prof.realName, prof.nick, prof.relation, prof.birthday, prof.age, prof.personality, prof.likes, prof.met, prof.next, prof.memory, ...Object.values(links), ...guest, ...(groups || [])]
     .join(' ')
     .toLowerCase();
 }
@@ -4009,7 +4048,7 @@ function renderPeopleBook() {
   const searchInput = document.createElement('input');
   searchInput.type = 'search';
   searchInput.id = 'peoplebook-search';
-  searchInput.placeholder = '名前・呼び方・関係性・メモから検索';
+  searchInput.placeholder = '名前・本名・呼び方・メモから検索';
   searchInput.value = ui.peopleQuery || '';
   searchInput.addEventListener('input', () => {
     ui.peopleQuery = searchInput.value;
@@ -4099,7 +4138,9 @@ function renderPeopleBookResults(names = allPeopleNames(), groups = peopleGroups
     if (ui.peopleKana && it.kana !== ui.peopleKana) return false;
     return true;
   }).sort((a, b) => {
-    if (!!b.meta.favorite !== !!a.meta.favorite) return Number(!!b.meta.favorite) - Number(!!a.meta.favorite);
+    if (ui.peopleGroup === 'all' && !!b.meta.pinned !== !!a.meta.pinned) {
+      return Number(!!b.meta.pinned) - Number(!!a.meta.pinned);
+    }
     return a.name.localeCompare(b.name, 'ja');
   });
 
@@ -4115,6 +4156,7 @@ function renderPeopleBookResults(names = allPeopleNames(), groups = peopleGroups
     const star = el('button', `peoplebook-star${pmeta.favorite ? ' is-on' : ''}`);
     star.type = 'button';
     star.setAttribute('aria-label', pmeta.favorite ? `${name}のお気に入りを外す` : `${name}をお気に入りにする`);
+    star.setAttribute('aria-pressed', String(!!pmeta.favorite));
     star.innerHTML = ICONS.star;
     star.addEventListener('click', () => togglePeopleFavorite(name));
     row.append(star, profileAvatar(name));
@@ -4131,7 +4173,17 @@ function renderPeopleBookResults(names = allPeopleNames(), groups = peopleGroups
     if (evCount) meta.append(el('span', 'peoplebook-count mono', `${evCount}件`));
     open.append(meta, el('span', 'person-chev'));
     open.addEventListener('click', () => openPerson(name));
-    row.append(open);
+    const pin = el('button', 'peoplebook-pin');
+    pin.type = 'button';
+    pin.setAttribute('aria-label', pmeta.pinned ? `${name}のピン留めを外す` : `${name}をすべての先頭にピン留め`);
+    pin.setAttribute('aria-pressed', String(!!pmeta.pinned));
+    pin.innerHTML = ICONS.pin;
+    pin.onclick = () => {
+      pmeta.pinned = !pmeta.pinned;
+      save();
+      renderPeopleBook();
+    };
+    row.append(open, pin);
 
     if (it.groups.length) {
       const picker = el('div', 'peoplebook-groups');
@@ -4146,16 +4198,7 @@ function renderPeopleBookResults(names = allPeopleNames(), groups = peopleGroups
     return row;
   };
 
-  const favorites = entries.filter((it) => it.meta.favorite);
-  const others = entries.filter((it) => !it.meta.favorite);
-  if (favorites.length && ui.peopleGroup !== 'favorite') {
-    card.append(el('p', 'peoplebook-section-title', 'お気に入り'));
-    favorites.forEach((it) => card.append(rowFor(it)));
-    if (others.length) card.append(el('p', 'peoplebook-section-title', 'すべて'));
-    others.forEach((it) => card.append(rowFor(it)));
-  } else {
-    for (const it of entries) card.append(rowFor(it));
-  }
+  for (const it of entries) card.append(rowFor(it));
   results.append(card);
 }
 function renderPeopleSection(container, keys, periodLabel) {
@@ -4239,7 +4282,8 @@ function buildProfileView(name, prof) {
   hero.append(av);
   const heroText = el('div', 'prof-hero-txt');
   heroText.append(el('p', 'prof-nick', val('nick') || name));
-  if (val('nick')) heroText.append(el('p', 'prof-realname', name));
+  if (val('realName')) heroText.append(el('p', 'prof-realname', val('realName')));
+  else if (val('nick')) heroText.append(el('p', 'prof-realname', name));
   const chips = el('div', 'prof-chips');
   if (val('relation')) chips.append(el('span', 'prof-chip', val('relation')));
   const ageTxt = profileAgeText(prof);
@@ -4371,6 +4415,7 @@ function buildProfileEdit(name, prof) {
     if (!f.multi) input.type = 'text';
     if (f.multi) input.rows = 2;
     input.className = 'prof-input';
+    input.setAttribute('aria-label', f.label);
     input.placeholder = f.ph || '';
     input.value = prof[f.key] || '';
     input.maxLength = f.multi ? 2000 : 60;
@@ -4850,7 +4895,7 @@ function renderPaletteGrid() {
   const grid = $('#palette-grid');
   if (!grid) return;
   grid.textContent = '';
-  const cur = db.settings.palette || '';
+  const cur = currentPalette();
   for (const p of PALETTES) {
     const card = el('button', `palette-card${cur === p.id ? ' is-active' : ''}`);
     card.dataset.material = p.id;
@@ -4875,6 +4920,7 @@ function renderPaletteGrid() {
     card.append(el('span', 'palette-sub', p.sub));
     if (cur === p.id) card.append(el('span', 'palette-check', '✓'));
     card.addEventListener('click', () => {
+      delete db.settings.paletteRotation;
       db.settings.palette = p.id || undefined;
       save(); applyPalette(); renderAll();
     });
@@ -9919,6 +9965,11 @@ if ('serviceWorker' in navigator) {
 }
 
 /* ========== init ========== */
+
+window.addEventListener('pageshow', () => { if (db.settings.paletteRotation) refreshRotation(); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && db.settings.paletteRotation) refreshRotation();
+});
 
 applyTheme();
 applyFont();

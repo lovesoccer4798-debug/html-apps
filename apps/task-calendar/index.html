@@ -19,11 +19,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css?v=115">
-<link rel="stylesheet" href="style.css?v=119">
+<link rel="stylesheet" href="style.css?v=122">
 <link rel="stylesheet" href="expressive-themes.css?v=121">
 <link rel="stylesheet" href="booking.css?v=108">
 <link rel="stylesheet" href="buddy.css?v=120">
-<link rel="stylesheet" href="wardrobe.css?v=113">
+<link rel="stylesheet" href="wardrobe.css?v=122">
 <link rel="stylesheet" href="friend-poll.css?v=120">
 <link rel="stylesheet" href="focus-scenes.css?v=121">
 <style>
@@ -895,7 +895,16 @@
           <button data-theme-opt="dark"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg> ダーク</button>
         </div>
         <p class="hint">「自動」は端末（OS）の設定に合わせます。</p></section>
-    <section data-panel="palette" hidden><div id="design-categories" aria-label="カテゴリー"></div><div class="palette-grid" id="palette-grid"></div></section>
+    <section data-panel="palette" hidden>
+      <details id="rotation">
+        <summary>背景の自動切り替え<span id="rotation-state"></span></summary>
+        <div class="rotation-fields">
+          <label>間隔<select id="rotation-interval"></select></label>
+          <label>対象<select id="rotation-group"></select></label>
+        </div>
+        <p class="hint" id="rotation-hint"></p>
+      </details>
+      <div id="design-categories" aria-label="カテゴリー"></div><div class="palette-grid" id="palette-grid"></div></section>
     <section data-panel="accent" hidden><div class="accent-grid" id="accent-grid"></div>
         <p class="hint">カレンダーの選択枠・チェック・ボタンの色に反映されます。</p></section>
     <section data-panel="cardMaterial" hidden>
@@ -975,8 +984,8 @@
 <script src="event-tools.js?v=116"></script>
 <script src="profile-avatar.js?v=119"></script>
 <script src="focus-scenes.js?v=121"></script>
-<script src="app.js?v=121"></script>
-<script src="wardrobe.js?v=121"></script>
+<script src="app.js?v=122"></script>
+<script src="wardrobe.js?v=122"></script>
 <script src="friend-poll.js?v=120"></script>
 </body>
 </html>
