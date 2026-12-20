@@ -47,6 +47,10 @@ const APP_VERSION = 'v121';
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
 const TIMER_STYLES = [
+  { id: 'bubbles', name: 'シャボン日和', sub: '虹色に揺れるすりガラスの泡' },
+  { id: 'koi', name: '花筏', sub: '花びらの浮かぶ池を泳ぐ錦鯉' },
+  { id: 'signal', name: 'スタジオ 01', sub: '琥珀色のレベルメーター' },
+  { id: 'pudding', name: '喫茶プリン', sub: 'さくらんぼと小さなごほうび' },
   { id: 'cosmos', name: '銀河航行', sub: 'Stellar Voyage' },
   { id: 'woodland', name: '森の深呼吸', sub: 'Forest Breathing' },
   { id: 'aquarium', name: 'アクアリウム', sub: 'Aquarium' },
@@ -65,6 +69,7 @@ function timerStyleId() { return db.settings.timerStyle || ''; }
 
 // 各デザインの中身（見た目だけ。時間の値は updateFocusArt が毎回書き込む）
 const TIMER_ART = {
+  ...FOCUS_SCENES,
   cosmos: `<div class="fa fa-aquarium"><span class="fa-time mono">--:--</span><span class="fa-set mono"></span><div class="aq-track" aria-hidden="true"><span class="aq-fill"></span></div><div class="fa-task"></div></div>`,
   woodland: `<div class="fa fa-aquarium"><span class="fa-time mono">--:--</span><span class="fa-set mono"></span><div class="aq-track" aria-hidden="true"><span class="aq-fill"></span></div><div class="fa-task"></div></div>`,
   aquarium: `<div class="fa fa-aquarium"><span class="fa-time mono">--:--</span><span class="fa-set mono"></span><div class="aq-track" aria-hidden="true"><span class="aq-fill"></span></div><div class="fa-task"></div></div>`,
@@ -810,6 +815,7 @@ const PALETTE_TOP = {
 };
 // タイマー各デザインの、画面いちばん上あたりの色
 const TIMER_TOP = {
+  bubbles: '#c9e2ff', koi: '#102f39', signal: '#1c1d20', pudding: '#fff0d7',
   cosmos: '#17131f', woodland: '#152a20',
   neon: '#1b0f2b', sand: '#fbf6ee', metro: '#f3f6fc', liquid: '#f2fbff', turntable: '#25221e', bloom: '#f6fbf3',
   night: '#07122d', onsen: '#f7f2ea', forest: '#eef7ed', aquarium: '#082d32',
@@ -2509,7 +2515,8 @@ const HELP_FAQ = [
   ]],
   ['見た目・こまったとき', [
     { q: 'Buddyの見た目や名前を変えたい', a: '設定で「Buddy」を開き、相棒・名前・呼ばれ方・話し方を変えられます。自分のPNG・WebP画像（2MBまで）も使えます。', more: '画面に浮かぶ相棒はドラッグして移動できます。位置と画像はこのブラウザに保存されます。' },
-    { q: '色やデザインを変えたい', a: '設定 → 見た目・表示 → デザイン・着せ替えで配色・フォント・形・アクセント・昼夜スイッチを変更できます。組み合わせはお気に入りに保存できます。', more: '全28配色で「カードの質感」をすりガラスにできます。「下部ナビ・アイコン」でバナーとアイコンを別々に選べます。右上の昼夜スイッチを長押しするとお気に入りを呼び出せます。' },
+    { q: 'タイマーのデザインを変えたい', a: '設定 → 見た目・表示 → タイマーのデザインを開きます。シャボン日和、花筏、スタジオ 01、喫茶プリンなどから選べます。', more: '配色と別に選べます。カウントアップは標準のリング表示です。' },
+    { q: '色やデザインを変えたい', a: '設定 → 見た目・表示 → デザイン・着せ替えで配色・フォント・形・アクセント・昼夜スイッチを変更できます。組み合わせはお気に入りに保存できます。', more: '春夏秋冬・風林火山は昼と夜で絵が変わります。全36配色で「カードの質感」をすりガラスにできます。「下部ナビ・アイコン」でバナーとアイコンを別々に選べます。右上の昼夜スイッチを長押しするとお気に入りを呼び出せます。' },
     { q: '設定が多くて目的の項目が見つからない', a: '設定はカテゴリ別に折りたたまれています。見出しをタップで開閉。目的のカテゴリだけ開いて使ってください。', more: '' },
     { q: '同期やNotionがうまくいかない', a: 'まず通信環境を確認し、設定から一度ログインし直す・再連携すると直ることが多いです。', more: 'Notion/Googleの常時連携はWorkerの設定（貼り替え・環境変数）が最新か確認してください。予約リンクが相手側で開かないときは、Firebaseのセキュリティルールが公開済みかを確認します。' },
   ]],
@@ -4679,7 +4686,7 @@ function renderPeopleCard() {
    全項目はそのまま（IDやハンドラは維持）。既定は全部たたんだ状態＝短い一覧＋秘匿情報は一段奥に。 */
 let settingsAccordionDone = false;
 const SETTINGS_CATS = [
-  ['見た目・表示', ['デザイン・着せ替え', '文字サイズ', '画面', '表示する項目', '月の予定のフチ・色分け（自分の画面だけ）']],
+  ['見た目・表示', ['デザイン・着せ替え', 'タイマーのデザイン', '文字サイズ', '画面', '表示する項目', '月の予定のフチ・色分け（自分の画面だけ）']],
   ['カレンダー', ['マイカレンダー', 'よく会う人', '天気', 'スケジュール調整の定型文']],
   ['記録・通知', ['睡眠の記録', '日々の記録', 'タイマー終了の通知', '大切な日の通知']],
   ['連携・同期', ['アカウントと同期', '共有カレンダー', '思い出シェアカレンダー', 'Googleカレンダー連携', 'Notion連携']],
@@ -6027,7 +6034,7 @@ function buildFocusArt() {
   const focus = $('#focus');
   if (!art || !focus) return;
   focus.dataset.timer = st;
-  if (!st) { art.hidden = true; art.innerHTML = ''; if (ring) ring.hidden = false; return; }
+  if (!st) { delete art.dataset.built; art.hidden = true; art.innerHTML = ''; if (ring) ring.hidden = false; return; }
   if (ring) ring.hidden = true;
   art.hidden = false;
   if (art.dataset.built !== st) { art.innerHTML = TIMER_ART[st] || ''; art.dataset.built = st; }
@@ -6055,6 +6062,7 @@ function updateFocusArt(progress, label) {
   if (!art || art.hidden) return;
   const r = db.running;
   const done = Math.max(0, Math.min(1, 1 - progress)); // 経過の割合
+  if (FOCUS_SCENES[st]) art.style.setProperty('--remaining', String(1 - done));
   if (['aquarium', 'cosmos', 'woodland'].includes(st)) {
     const fill = art.querySelector('.aq-fill');
     if (fill) fill.style.width = `${done * 100}%`;

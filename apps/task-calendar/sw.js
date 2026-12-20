@@ -26,6 +26,8 @@ const ASSETS = [
   './assets/avatar-snake.svg',
   './assets/avatar-dog.svg',
   './assets/avatar-tiger.svg',
+  './focus-scenes.js?v=121',
+  './focus-scenes.css?v=121',
   './app.js?v=121',
   './friend-poll.js?v=120',
   './friend-poll.css?v=120',
