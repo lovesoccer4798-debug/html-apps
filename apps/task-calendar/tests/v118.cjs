@@ -59,6 +59,6 @@ const { chromium } = require('playwright');
     assert.match(profile[2],/入力loveMbti/);
     assert.match(profile[3],/入力bloodType/);
     assert.deepEqual(errors,[]);
-    console.log('PASS 216 material combinations, favorite, profile and guest fields');
+    console.log('PASS 246 material combinations, favorite, profile and guest fields');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

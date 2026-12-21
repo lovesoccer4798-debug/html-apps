@@ -3,7 +3,7 @@
 /* Task Calendar service worker — オフラインでも開けるようにする（PWA）。
    スコープはこのアプリのディレクトリのみ。他のNESTアプリには影響しない。 */
 
-const CACHE_NAME = 'task-calendar-v125';
+const CACHE_NAME = 'task-calendar-v126';
 const ASSETS = [
   './assets/scene-sakura.webp',
   './assets/scene-seasalt.webp',
@@ -26,17 +26,19 @@ const ASSETS = [
   './assets/avatar-snake.svg',
   './assets/avatar-dog.svg',
   './assets/avatar-tiger.svg',
-  './focus-scenes.js?v=121',
+  './focus-scenes.js?v=126',
   './focus-scenes.css?v=121',
   './landscape.css?v=122',
   './ledger.css?v=123',
   './ledger.js?v=124',
   './vault.js?v=125',
   './vault.css?v=124',
-  './app.js?v=125',
+  './starlight.js?v=126',
+  './starlight.css?v=126',
+  './app.js?v=126',
   './friend-poll.js?v=120',
   './friend-poll.css?v=120',
-  './wardrobe.js?v=123',
+  './wardrobe.js?v=126',
   './wardrobe.css?v=122',
   './buddy.js?v=120',
   './buddy.css?v=120',

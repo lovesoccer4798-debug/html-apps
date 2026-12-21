@@ -4,7 +4,8 @@
 > どのAI・どのセッションでも、作業を終えるときに必ず更新すること（`AGENTS.md` 参照）。
 > 詳細は書かない — このファイルは薄い索引に保ち、詳細は各タスクファイルの作業ログに書く。
 
-- **最終更新**: 2026-12-21
+- **最終更新**: 2026-12-22
+- **TaskARE v126**　[光の粒](../apps/task-calendar/specs/task-calendar-design-styles.md)。背景5種とタイマー3種を追加。明暗・横画面・オフラインを検証。実機確認と公開は未実施。
 - **TaskARE v123**　[自由枠のタッチ調整](../apps/task-calendar/specs/task-calendar-scheduling-mail.md)と[端末内の家計簿](../apps/task-calendar/specs/task-calendar-ledger.md)を追加。Chromeで操作・月別集計・オフライン保存を確認。[PR](https://github.com/lovesoccer4798-debug/html-apps/pulls?q=is%3Apr+head%3Acodex%2Ftaskare-mobile-slots)のレビューとiPhone実機での確認が残る。
 - **TaskARE v122**: [背景の自動切り替えと横向き](../apps/task-calendar/specs/task-calendar-design-styles.md)、[PC自由枠](../apps/task-calendar/specs/task-calendar-scheduling-mail.md)、[本名とピン](../apps/task-calendar/specs/task-calendar-people.md)を追加。[思い出の使い方](../apps/task-calendar/README.md#思い出シェアカレンダーの使い方)を記録。[PR #105](https://github.com/lovesoccer4798-debug/html-apps/pull/105)をマージ済み。iPhone実機と本番の写真権限は確認待ち。
 - **TaskARE v121**: [昼夜8配色とタイマー4種](../apps/task-calendar/specs/task-calendar-design-styles.md)を追加。Chromeでオフラインを含め検証。[PR #104](https://github.com/lovesoccer4798-debug/html-apps/pull/104)マージ済み。iPhone実機は未確認。[アプリ化と費用](../apps/task-calendar/specs/task-calendar-ios-plan.md)は構想メモ。契約・実装は保留。

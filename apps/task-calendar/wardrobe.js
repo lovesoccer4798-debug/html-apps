@@ -4,6 +4,7 @@
   const page = $('#wardrobe'), quick = $('#design-quick'), editor = $('#design-editor');
   const toggle = $('#theme-toggle');
   const categories = {
+    '光の粒': ['sidereal','velvet','firefly','mimosa','iris'],
     'すりガラス': ['waterglass', 'polar', 'pearl', 'tidal', 'amber', 'silver'],
     '春夏秋冬': ['sakura', 'seasalt', 'momiji', 'yukinko'],
     '風林火山': ['fuurin', 'komorebi', 'hinoko', 'yamabiko'],

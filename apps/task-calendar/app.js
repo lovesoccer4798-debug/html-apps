@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v125';
+const APP_VERSION = 'v126';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -63,6 +63,9 @@ const TIMER_STYLES = [
   { id: 'bloom',     name: 'ブルーム',             sub: 'Bloom — 育つ植物（経過で成長）' },
   { id: 'night',     name: '夜空',                 sub: 'Night Sky — 星がめぐる静かな空' },
   { id: 'onsen',     name: '温泉',                 sub: 'Onsen — 湯けむりと満ちるお湯' },
+  { id: 'polaris', name: '北極星', sub: '星の地平線と銀の軌道' },
+  { id: 'petal', name: '花霞', sub: '揺れる桃色の光と透明な花' },
+  { id: 'ember', name: '蛍の森', sub: '深緑の森に浮かぶ光の時計' },
   { id: 'forest',    name: '森',                   sub: 'Forest — 木漏れ日と深い緑' },
 ];
 function timerStyleId() { return db.settings.timerStyle || ''; }
@@ -688,6 +691,7 @@ function illustratedPalette(id, name, sub, bg, accent, night, moonlight) {
   return { id, name, sub, bg, accent, night, moonlight, image: `url("./assets/scene-${id}.webp")` };
 }
 const PALETTES = [
+  ...Starlight.palettes,
   illustratedPalette('sakura', '春・桜日和', '公園の桜と夜の灯り', '#f9edf2', '#a03d62', '#201c37', '#ffbcd2'),
   illustratedPalette('seasalt', '夏・波打ち際', 'スイカと遠い花火', '#e2f6fa', '#00667a', '#09203e', '#79e1ed'),
   illustratedPalette('momiji', '秋・もみじ橋', '紅葉と池の錦鯉', '#ffefda', '#9a4021', '#2b1b26', '#ffb87b'),
@@ -801,16 +805,17 @@ function applyPalette() {
   const nav = db.settings.navStyle;
   document.documentElement.dataset.nav = ['glass','formal','line'].includes(nav) ? nav : palette?.glass ? 'glass' : 'formal';
   const root = document.documentElement;
-  root.toggleAttribute('data-illustration', !!palette?.image);
+  root.toggleAttribute('data-starlight', !!palette?.stars);
+  root.toggleAttribute('data-illustration', !!palette?.image || !!palette?.stars);
   for (const [key, value] of Object.entries({
-    'theme-material': palette?.image, 'palette-bg-light': palette?.bg,
+    'theme-material': palette?.stars ? palette.preview : palette?.image, 'palette-bg-light': palette?.bg,
     'palette-bg-dark': palette?.night, 'palette-accent-light': palette?.accent,
     'palette-accent-dark': palette?.moonlight,
   })) {
-    if (palette?.image) root.style.setProperty('--' + key, value);
+    if (palette?.image || palette?.stars) root.style.setProperty('--' + key, value);
     else root.style.removeProperty('--' + key);
   }
-  root.toggleAttribute('data-photo', !!palette?.image || ['collage', 'gallery', 'aquarium', 'woodland', 'cosmos'].includes(p));
+  root.toggleAttribute('data-photo', !!palette?.stars || !!palette?.image || ['collage', 'gallery', 'aquarium', 'woodland', 'cosmos'].includes(p));
   document.documentElement.style.setProperty('--design-tint', palette?.accent || ACCENTS.green.light);
   syncToggleAnimals();
   document.dispatchEvent(new Event('naviconschange'));
@@ -833,6 +838,7 @@ const PALETTE_TOP = {
 };
 // タイマー各デザインの、画面いちばん上あたりの色
 const TIMER_TOP = {
+  polaris: '#050a14', petal: '#200d1b', ember: '#041e1c',
   bubbles: '#c9e2ff', koi: '#102f39', signal: '#1c1d20', pudding: '#fff0d7',
   cosmos: '#17131f', woodland: '#152a20',
   neon: '#1b0f2b', sand: '#fbf6ee', metro: '#f3f6fc', liquid: '#f2fbff', turntable: '#25221e', bloom: '#f6fbf3',
@@ -2747,7 +2753,8 @@ const HELP_FAQ = [
   ['見た目・こまったとき', [
     { q: 'Buddyの見た目や名前を変えたい', a: '設定で「Buddy」を開き、相棒・名前・呼ばれ方・話し方を変えられます。自分のPNG・WebP画像（2MBまで）も使えます。', more: '画面に浮かぶ相棒はドラッグして移動できます。位置と画像はこのブラウザに保存されます。' },
     { q: '背景を自動で変えたい', a: '設定 → 見た目・表示 → デザイン・着せ替え → 配色デザイン → 背景の自動切り替えで、間隔を選んでから対象を選びます。', more: '3・6・12・24時間は設定時刻から、毎日・3日ごとは午前0時に切り替えます。閉じていた間の分は次に開いたときに反映します。手動で配色やお気に入りを選ぶと停止します。' },
-    { q: 'タイマーのデザインを変えたい', a: '設定 → 見た目・表示 → タイマーのデザインを開きます。シャボン日和、花筏、スタジオ 01、喫茶プリンなどから選べます。', more: '配色と別に選べます。カウントアップは標準のリング表示です。' },
+    { q: '動く星空や光の粒を背景に使いたい', a: '設定 → 見た目・表示 → デザイン・着せ替え → 配色デザイン → 光の粒から選べます。', more: '明るい配色と暗い配色で光の見え方が変わります。iPhoneの「視差効果を減らす」がオンなら静止画で表示します。' },
+    { q: 'タイマーのデザインを変えたい', a: '設定 → 見た目・表示 → タイマーのデザインを開きます。分類名を開くと全20種類から選べます。「光の粒」には北極星、花霞、蛍の森があります。', more: '配色と別に選べます。カウントアップは標準のリング表示です。' },
     { q: '色やデザインを変えたい', a: '設定 → 見た目・表示 → デザイン・着せ替えで配色・フォント・形・アクセント・昼夜スイッチを変更できます。組み合わせはお気に入りに保存できます。', more: '春夏秋冬・風林火山は昼と夜で絵が変わります。全36配色で「カードの質感」をすりガラスにできます。「下部ナビ・アイコン」でバナーとアイコンを別々に選べます。右上の昼夜スイッチを長押しするとお気に入りを呼び出せます。' },
     { q: '設定が多くて目的の項目が見つからない', a: '設定はカテゴリ別に折りたたまれています。見出しをタップで開閉。目的のカテゴリだけ開いて使ってください。', more: '' },
     { q: '同期やNotionがうまくいかない', a: 'まず通信環境を確認し、設定から一度ログインし直す・再連携すると直ることが多いです。', more: 'Notion/Googleの常時連携はWorkerの設定（貼り替え・環境変数）が最新か確認してください。予約リンクが相手側で開かないときは、Firebaseのセキュリティルールが公開済みかを確認します。' },
@@ -5095,7 +5102,10 @@ function renderPaletteGrid() {
     card.dataset.material = p.id;
     card.type = 'button';
     const sw = el('span', 'palette-sw');
-    if (p.image) {
+    if (p.stars) {
+      sw.style.background = p.preview;
+      Starlight.sample(sw,p);
+    } else if (p.image) {
       sw.classList.add('scene-pair');
       sw.style.backgroundImage = p.image;
     } else {
@@ -5308,25 +5318,44 @@ function renderTimerStyleList() {
   if (!wrap) return;
   wrap.textContent = '';
   const cur = timerStyleId();
-  for (const t of TIMER_STYLES) {
-    const row = el('button', `icon-row${t.id === cur ? ' is-active' : ''}`);
-    row.type = 'button';
-    const txt = el('span', 'icon-row-name');
-    txt.append(el('span', 'ts-name', t.name), el('span', 'ts-sub', t.sub));
-    row.append(txt);
-    if (t.id === cur) { const chk = el('span', 'icon-row-check'); chk.innerHTML = ICONS.check; row.append(chk); }
-    row.addEventListener('click', () => {
-      db.settings.timerStyle = t.id || undefined;
-      if (!$('#focus').hidden) applyThemeColor(TIMER_TOP[t.id || '']);
-      const art = $('#focus-art');
-      if (art) { art.dataset.built = ''; art.innerHTML = ''; }
-      const rail = document.getElementById('fa-metro-rail');
-      if (rail) delete rail.dataset.built;
-      save();
-      if (!$('#focus').hidden) { buildFocusArt(); updateTimerUI(); }
-      renderTimerStyleList();
-    });
-    wrap.append(row);
+  const groups = {
+    '光の粒': ['polaris','petal','ember'],
+    '小さな風景': ['bubbles','koi','pudding'],
+    '自然と宇宙': ['cosmos','woodland','aquarium','night','forest','onsen'],
+    '時計とリズム': ['','signal','neon','sand','metro','turntable'],
+    'ゆっくり育つ': ['liquid','bloom'],
+  };
+  for (const [name,ids] of Object.entries(groups)) {
+    const group = el('details','timer-group');
+    group.open = ids.includes(cur) || (!cur && name === '光の粒');
+    const head = el('summary','',name);
+    const chosen = TIMER_STYLES.find(t => t.id === cur && ids.includes(t.id));
+    head.append(el('span','',chosen ? chosen.name : ids.length + ' 種'));
+    group.append(head);
+    wrap.append(group);
+    for (const id of ids) {
+      const t = TIMER_STYLES.find(style => style.id === id);
+      const row = el('button', `icon-row${t.id === cur ? ' is-active' : ''}`);
+      row.type = 'button';
+      row.dataset.timerStyle = id;
+      row.setAttribute('aria-pressed',String(id === cur));
+      const txt = el('span', 'icon-row-name');
+      txt.append(el('span', 'ts-name', t.name), el('span', 'ts-sub', t.sub));
+      row.append(txt);
+      if (t.id === cur) { const chk = el('span', 'icon-row-check'); chk.innerHTML = ICONS.check; row.append(chk); }
+      row.addEventListener('click', () => {
+        db.settings.timerStyle = t.id || undefined;
+        if (!$('#focus').hidden) applyThemeColor(TIMER_TOP[t.id || '']);
+        const art = $('#focus-art');
+        if (art) { art.dataset.built = ''; art.innerHTML = ''; }
+        const rail = document.getElementById('fa-metro-rail');
+        if (rail) delete rail.dataset.built;
+        save();
+        if (!$('#focus').hidden) { buildFocusArt(); updateTimerUI(); }
+        renderTimerStyleList();
+      });
+      group.append(row);
+    }
   }
 }
 

@@ -163,6 +163,6 @@ const path = require('node:path');
     }
     assert.deepEqual(failures,[]);
     assert.deepEqual(errors,[]);
-    console.log('PASS landscape calendar and 17 timers at 4 sizes');
+    console.log('PASS landscape calendar and 20 timers at 4 sizes');
   } finally { await browser.close(); }
 })();
