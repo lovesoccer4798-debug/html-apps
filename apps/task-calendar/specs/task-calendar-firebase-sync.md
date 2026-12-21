@@ -41,6 +41,24 @@ Googleログインで複数端末からデータを使え、**カレンダー単
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    match /taskareVaults/{uid} {
+      function ownVault() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function validEntry() {
+        let e = request.resource.data;
+        return e.keys().hasOnly(['rev','at','body'])
+          && e.rev is int && e.rev > 0 && e.at is int
+          && e.body is string && e.body.size() > 0 && e.body.size() <= 900000;
+      }
+      allow get: if ownVault();
+      allow create: if ownVault() && validEntry() && request.resource.data.rev == 1;
+      allow update: if ownVault() && validEntry() && request.resource.data.rev == resource.data.rev + 1;
+      match /history/{day} {
+        allow get: if ownVault();
+        allow create: if ownVault() && validEntry() && day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}');
+      }
+    }
     match /users/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }

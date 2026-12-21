@@ -58,11 +58,7 @@ const { chromium } = require('playwright');
     assert.equal(await page.evaluate(() => originNotes().length), 2);
 
     const sync = await page.evaluate(async () => {
-      let payload;
-      fbReady = true; fbUser = { uid: 'test-user' };
-      window.firebase = { firestore: () => ({ collection: () => ({ doc: () => ({ set: async (data) => { payload = data; } }) }) }) };
-      await cloudPush(); fbReady = false; fbUser = null;
-      return { notes: payload.originNotes, backup: JSON.parse(localStorage.getItem(STORAGE_V2)).originNotes };
+      return { notes: TaskareVault.pack().originNotes, backup: JSON.parse(localStorage.getItem('nest.task-calendar.v3')).db.originNotes };
     });
     assert.equal(sync.notes.length, 2);
     assert.deepEqual(sync.notes, sync.backup);

@@ -1,8 +1,7 @@
 'use strict';
 
-// Keep financial records outside TaskARE's synced database and ordinary backups.
+// The vault commits the ledger and calendar together; the legacy key stays untouched.
 const TaskareLedger = (() => {
-  const KEY = 'taskare-ledger-v1';
   const tabs = {input:'入力', calendar:'カレンダー', report:'レポート', budget:'予算', menu:'メニュー'};
   const kinds = {out:'支出', in:'収入'};
   const colors = ['#de7950','#4399bb','#6e85ce','#a978c3','#328f7b','#bf8a30','#da6785','#768294'];
@@ -58,10 +57,10 @@ const TaskareLedger = (() => {
   function save(changes) {
     const next={...data,...changes};
     try {
-      if (localStorage.getItem(KEY)!==raw) return error('別の画面で家計簿が更新されました。入力内容を控えてから再読み込みしてください。');
+      if (JSON.stringify(TaskareVault.book())!==raw) return error('別の画面で家計簿が更新されました。入力内容を控えてから再読み込みしてください。');
       if (!valid(next)) return error('日付・金額・カテゴリを確認してください。');
       const value=JSON.stringify(next);
-      localStorage.setItem(KEY,value);
+      if (!TaskareVault.writeLedger(next,raw)) return error('保存できません。別タブと空き容量を確認してください。');
       data=next;
       raw=value;
       return true;
@@ -379,7 +378,7 @@ const TaskareLedger = (() => {
   }
   function menu(body) {
     body.append(panel(el('h2','','カテゴリの編集'),switcher(type,k=>{type=k;draw();}),categories(body,type,true)),
-      panel(el('h2','','保存と表示'),el('p','lb-muted','家計簿はこの端末のこのブラウザにのみ保存されます。同じブラウザを使う人も閲覧できます。同期や通常のバックアップには含まれず、サイトデータを消すと失われます。'),
+      panel(el('h2','','保存と表示'),el('p','lb-muted','本人用の同期とバックアップの対象です。共有カレンダーには公開されません。同じブラウザを使う人も閲覧できるため端末を保護してください。'),
         button('配色・下部ナビの設定へ','lb-soft',()=>setScreen('settings'))));
   }
 
@@ -404,15 +403,16 @@ const TaskareLedger = (() => {
       const list=data.entries.filter(x=>x.date.slice(0,7)===month());
       ({calendar,report,budget})[tab](body,list);
     }
-    body.append(el('p','lb-local','このブラウザにのみ保存・同期と通常バックアップの対象外'));
+    body.append(el('p','lb-local','本人の記録として保存・共有カレンダーには表示されません'));
   }
   function render() {
     // Unrelated calendar updates must not replace a form while the user types.
     if (data) return;
     day=todayKey();
     try {
-      raw=localStorage.getItem(KEY);
-      const saved=raw===null?initial():JSON.parse(raw);
+      if (!TaskareVault.ok()) throw Error('storage');
+      raw=JSON.stringify(TaskareVault.book());
+      const saved=raw==='null'?initial():JSON.parse(raw);
       if (!valid(saved)) throw Error('Invalid ledger');
       data=saved;
     } catch {
@@ -421,5 +421,7 @@ const TaskareLedger = (() => {
     }
     draw();
   }
-  return {render};
+  return {render,valid,editing:()=>!$('#scr-ledger').hidden && !!$('#ledger-body form'),
+    reset(){ data=null; draft=null; tab='calendar'; $('#ledger-body').replaceChildren(); }};
+
 })();

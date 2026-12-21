@@ -28,6 +28,7 @@
 <link rel="stylesheet" href="focus-scenes.css?v=121">
 <link rel="stylesheet" href="landscape.css?v=122">
 <link rel="stylesheet" href="ledger.css?v=123">
+<link rel="stylesheet" href="vault.css?v=124">
 <style>
   /* 起動スプラッシュ（横型ロゴが一瞬出てフェードアウト→アプリへ）。app.js を待たず即表示できるよう head に直書き */
   #tc-splash{position:fixed;inset:0;z-index:9999;background:#faf6ef;display:flex;align-items:center;justify-content:center;gap:20px;padding:24px;animation:tc-splash-out 1.25s ease forwards}
@@ -42,6 +43,8 @@
 </style>
 </head>
 <body>
+<div id="vault-alert" role="alert" hidden></div>
+<dialog id="vault-dialog" aria-label="記録の保護"></dialog>
 
 <div id="tc-splash" aria-hidden="true">
   <img class="tc-sp-badge" id="tc-sp-img" src="icons/icon.svg" alt="">
@@ -219,7 +222,7 @@
       <p class="section-label">アカウントと同期</p>
       <div class="card">
         <div id="sync-body"></div>
-        <p class="hint">ログインするとデータがあなた専用のクラウド領域に自動保存され、別の端末でも同じデータを使えます（ビジョンボードの写真はこの端末にのみ保存）。ログアウトしてもこの端末のデータは残ります。</p>
+        <p class="hint">初回はログイン後に「端末とクラウドを比較・同期」で件数を確認します。同期には家計簿も含まれます。端末だけに保存した写真は移りません。ログアウト後もこの端末に記録が残ります。</p>
       </div>
 
       <p class="section-label">タイマーのデザイン</p>
@@ -289,7 +292,8 @@
         <button type="button" class="cta ghost" id="backup-export">バックアップを書き出す（ファイル保存）</button>
         <button type="button" class="cta ghost" id="backup-import">バックアップから復元する</button>
         <input type="file" id="backup-file" accept="application/json,.json">
-        <p class="hint">タスク・予定・記録・設定を端末に保存します。復元すると<strong>対象のデータがファイルの内容に置き換わります</strong>。復元前に現在分も書き出します。家計簿はこのブラウザだけに保存され、バックアップや同期、復元の対象外です。</p>
+        <button type="button" class="cta ghost" id="vault-history">端末の控えから復元</button>
+        <p class="hint">予定・タスク・日記・原点ノート・プロフィール・家計簿などを含みます。本人専用の場所で保管してください。復元後は同期を停止します。端末内の画像・認証情報は含みません。</p>
       </div>
 
       <p class="section-label">天気</p>
@@ -1001,8 +1005,9 @@
 <script src="event-tools.js?v=116"></script>
 <script src="profile-avatar.js?v=119"></script>
 <script src="focus-scenes.js?v=121"></script>
-<script src="ledger.js?v=123"></script>
-<script src="app.js?v=123"></script>
+<script src="ledger.js?v=124"></script>
+<script src="vault.js?v=124"></script>
+<script src="app.js?v=124"></script>
 <script src="wardrobe.js?v=123"></script>
 <script src="friend-poll.js?v=120"></script>
 </body>

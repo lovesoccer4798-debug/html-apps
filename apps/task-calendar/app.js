@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v123';
+const APP_VERSION = 'v124';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -257,28 +257,12 @@ const ICONS = {
 const PRESET_DEFAULT = { 'view:grid': true, 'view:year': true, 'nav:anniv': true, 'nav:routines': true, 'section:sleep': true };
 
 function defaultDb() {
-  return { tasks: [], events: [], notes: {}, routines: [], goals: {}, sleep: {}, dayLogs: {}, calendars: [{ id: 'c-default', name: 'マイカレンダー', color: 'green', order: 0 }], boards: [], boardItems: [], sharedJoined: [], sharedCache: {}, people: [], peopleProfiles: {}, anniversaries: [], annivFolders: [], colorRules: [], packages: [], periodNotes: {}, settings: { theme: 'auto', accent: 'green', font: 'gothic', monthStyle: 'dots', fontSize: 'large', calendarFilter: 'all', sleepMode: 'evening', zoomLock: true, timerNotify: false, styleVariant: 'round', monthEdge: false, stickyHeader: true, monthHideRoutines: false, invertEvents: false, monthChipCenter: false, startView: 'day', timerStyle: '', mirrorShared: false, notePrivDefault: 'open', appIcon: 'default', memShowInCal: {}, userName: '', senderName: '', peopleGroups: [], notion: { url: '', secret: '', dbId: '', on: false } }, running: null };
+  return { tasks: [], events: [], originNotes: [], notes: {}, routines: [], goals: {}, sleep: {}, dayLogs: {}, calendars: [{ id: 'c-default', name: 'マイカレンダー', color: 'green', order: 0 }], boards: [], boardItems: [], sharedJoined: [], sharedCache: {}, people: [], peopleProfiles: {}, anniversaries: [], annivFolders: [], colorRules: [], packages: [], periodNotes: {}, settings: { theme: 'auto', accent: 'green', font: 'gothic', monthStyle: 'dots', fontSize: 'large', calendarFilter: 'all', sleepMode: 'evening', zoomLock: true, timerNotify: false, styleVariant: 'round', monthEdge: false, stickyHeader: true, monthHideRoutines: false, invertEvents: false, monthChipCenter: false, startView: 'day', timerStyle: '', mirrorShared: false, notePrivDefault: 'open', appIcon: 'default', memShowInCal: {}, userName: '', senderName: '', peopleGroups: [], notion: { url: '', secret: '', dbId: '', on: false } }, running: null };
 }
 
 function loadDb() {
-  try {
-    const raw = localStorage.getItem(STORAGE_V2);
-    if (raw) {
-      const data = JSON.parse(raw);
-      return { ...defaultDb(), ...data, settings: { ...defaultDb().settings, ...(data.settings || {}) } };
-    }
-    const v1raw = localStorage.getItem(STORAGE_V1);
-    if (v1raw) { // v1からの移行（v1キーは残す）
-      const v1 = JSON.parse(v1raw);
-      const db = defaultDb();
-      if (Array.isArray(v1.tasks)) db.tasks = v1.tasks.map((t) => ({ time: null, ...t }));
-      return db;
-    }
-  } catch (err) {
-    console.warn('Task Calendar: failed to load, starting empty', err);
-  }
-  // まっさらな新規ユーザー（保存データなし）は、そぎ落とした「デフォルト」構成で開始する。
-  // 既存ユーザーは上の raw 分岐で自分の設定がそのまま読まれるので影響なし。
+  const data = TaskareVault.load();
+  if (data) return { ...defaultDb(), ...data, settings:{...defaultDb().settings,...data.settings} };
   const fresh = defaultDb();
   fresh.settings.hidden = { ...PRESET_DEFAULT };
   return fresh;
@@ -291,19 +275,15 @@ if (!Array.isArray(db.calendars) || db.calendars.length === 0) {
 }
 
 function persistLocal() {
-  try {
-    localStorage.setItem(STORAGE_V2, JSON.stringify(db));
-    return true;
-  } catch (err) {
-    console.warn('Task Calendar: failed to save', err); // keep working in-memory
-    return false;
-  }
+  return TaskareVault.store(db);
 }
 function save() {
   if (db.settings.mirrorShared) syncSharedMirrors(); // 共有の予定を自分のカレンダーにも控える（設定ON時）
   db.updatedAt = Date.now();
   const stored = persistLocal();
+  if (!stored) return false;
   scheduleCloudPush(); // ログイン中ならクラウドへも（デバウンス）
+  if (TaskareVault.needsReview()) return true;
   scheduleSharedPush(); // 共有カレンダーの変更も（デバウンス・差分があるときだけ書く）
   scheduleNotionPush(); // Notion連携ONなら未反映の日を（デバウンス）
   scheduleMeetSync(); // 予約リンクの候補から、埋まった枠を外す（デバウンス）
@@ -2287,11 +2267,11 @@ function importBookingOffers(offers) {
 }
 let bookingSyncBusy = false;
 async function syncBookingOffers() {
-  if (bookingSyncBusy || !window.TaskareBooking?.configured() || !fbUser || document.hidden) return;
+  if (!TaskareVault.ok() || TaskareVault.needsReview() || bookingSyncBusy || !window.TaskareBooking?.configured() || !fbUser || document.hidden) return;
   const user = fbUser; bookingSyncBusy = true;
   try {
     const result = await window.TaskareBooking.request('/owner/offers', { user });
-    if (fbUser?.uid !== user.uid) return;
+    if (fbUser?.uid !== user.uid || TaskareVault.needsReview()) return;
     importBookingOffers(result.offers);
     for (const o of result.offers || []) {
       if (o.status !== 'open') continue;
@@ -2343,6 +2323,7 @@ function scheduleMeetSync() {
   if (!fbReady || !fbUser || !(db.settings.meetOffers || []).some((o) => !o.done)) return;
   clearTimeout(meetSyncTimer);
   meetSyncTimer = setTimeout(async () => {
+    if (TaskareVault.needsReview() || !TaskareVault.ok()) return;
     for (const o of (db.settings.meetOffers || [])) {
       if (o.done) continue;
       try {
@@ -2356,7 +2337,7 @@ function scheduleMeetSync() {
   }, 3000);
 }
 // ログイン完了後、未確定の発行ぶんを見張る
-setInterval(() => { if (fbReady && fbUser) (db.settings.meetOffers || []).filter((o) => !o.done).forEach((o) => meetWatch(o.code)); }, 5000);
+setInterval(() => { if (fbReady && fbUser && !TaskareVault.needsReview()) (db.settings.meetOffers || []).filter((o) => !o.done).forEach((o) => meetWatch(o.code)); }, 5000);
 
 // ─ 相手側: ?meet=コード で開いたら予約画面を出す ─
 (() => {
@@ -2691,9 +2672,9 @@ const HELP_FAQ = [
   ]],
   ['記録とデータ（保存・消える？）', [
     { q: '書いた内容は保存される？', a: '予定・タスク・記念日の入力画面は「保存」で確定します。日記の入力やプロフィールの変更は端末に自動保存されます。', more: 'ブラウザのデータを消す前には、バックアップとクラウド同期の状態を確認してください。' },
-    { q: 'データが消えることはある？', a: 'アプリを閉じても消えません。ただし「ブラウザの履歴・サイトデータを消去」するとこの端末のデータは消えます。', more: '心配な場合の対策は2つ。①設定 → 連携・同期 → アカウントと同期でGoogleログイン（クラウドに自動バックアップ）。②設定 →「バックアップ」で書き出し（ファイル保存）。家計簿はどちらにも含まれません。' },
-    { q: 'バックアップの取り方は？', a: '設定 → アカウント・データ → バックアップ →「バックアップを書き出す」でファイルを保存できます。', more: 'プロフィールの写真、ビジョンボードの端末内画像、Buddyの設定や画像、家計簿はこのファイルに含まれません。元の画像も保管してください。' },
-    { q: '機種変更・別の端末に移すには？', a: '同期を有効にしている場合は、新しい端末で同じGoogleアカウントにログインします。同期していない場合はバックアップを復元してください。', more: '家計簿は移行されません。端末だけに保存した写真は選び直してください。友達調整の履歴は発行した端末から開きます。' },
+    { q: 'データが消えることはある？', a: 'アプリを閉じても消えません。ただし「ブラウザの履歴・サイトデータを消去」するとこの端末のデータは消えます。', more: '心配な場合の対策は2つ。①設定 → 連携・同期 → アカウントと同期でGoogleログイン（クラウドに自動バックアップ）。②設定 →「バックアップ」で書き出し（ファイル保存）。家計簿も含まれます。' },
+    { q: 'バックアップの取り方は？', a: '設定 → アカウント・データ → バックアップ →「バックアップを書き出す」でファイルを保存できます。', more: 'プロフィールの写真、ビジョンボードの端末内画像、Buddyの設定や画像はこのファイルに含まれません。元の画像も保管してください。' },
+    { q: '機種変更・別の端末に移すには？', a: '同期を有効にしている場合は、新しい端末で同じGoogleアカウントにログインします。同期していない場合はバックアップを復元してください。', more: '家計簿も対象です。端末だけに保存した写真は選び直してください。友達調整の履歴は発行した端末から開きます。' },
     { q: 'ホーム画面に置ける？（アプリみたいに）', a: 'できます。ブラウザの「ホーム画面に追加」で、アプリのように全画面で開けます。', more: 'iPhoneはSafariの共有ボタン →「ホーム画面に追加」。Androidはメニュー →「ホーム画面に追加」。' },
   ]],
   ['基本の使い方', [
@@ -2707,7 +2688,7 @@ const HELP_FAQ = [
     { q: '家計簿はどこから開く？', a: '下部ナビか、今日・カレンダーの左上メニューから「家計簿」を開きます。', more: '設定 → 見た目・表示 → 表示する項目で、下部ナビの家計簿を表示・非表示にできます。' },
     { q: '支出や収入を記録するには？', a: '「入力」で支出か収入を選び、金額・日付・カテゴリと必要ならメモを入れて記録します。専用カレンダーで日付を選び、明細を押すと編集・削除できます。', more: 'カテゴリは「＋ 追加」で名前・アイコン・色を選びます。後から家計簿の「メニュー」で編集できます。' },
     { q: '過去の収支や予算の残りを見たい', a: '「レポート」で月を切り替え、支出・収入それぞれの内訳を確認します。「予算」は月全体と支出カテゴリ別に金額を入力し、下の「予算を保存」を押します。', more: '空欄で保存すると、その項目の予算を解除します。' },
-    { q: '家計簿はどこに保存される？', a: 'この端末のこのブラウザだけに保存されます。ログインを切り替えても同じ家計簿が開きます。', more: '予定、共有、同期、通常のバックアップには含まれません。サイトデータを消すと失われ、機種変更でも自動移行されません。' },
+    { q: '家計簿はどこに保存される？', a: '端末に保存し、本人のアカウントで同期を確認すると別端末でも開けます。', more: '共有カレンダーには表示されません。書き出すファイルにも含まれるため安全に保管してください。' },
   ]],
   ['日程調整（スケジュール調整）', [
     { q: '調整リンクの発行が進まないときは？', a: 'ログイン、予定名、これからの空き日時を確認します。「発行中」の間は重ねて押す必要はありません。画面を閉じても、発行が完了したら同じ端末の「友達と調整」から開けます。', more: '「戻る」で入力画面へ、「×」で時間割へ戻ります。すでに発行したリンクは「この端末で発行したリンク」から開けます。' },
@@ -2808,7 +2789,7 @@ function renderHelp(query) {
   }
   if (!shown) list.append(el('p', 'help-empty', '見つかりませんでした。別のことばで探してみてください（例：保存・共有・タイマー）。'));
 }
-$('#side-backup').addEventListener('click', () => { closeSidebar(); downloadBackup(); flashToast('バックアップを書き出しました（ファイル）'); });
+$('#side-backup').addEventListener('click', () => { closeSidebar(); if (downloadBackup()!==false) flashToast('バックアップの保存先を確認してください'); });
 $('#side-settings').addEventListener('click', () => { closeSidebar(); setScreen('settings'); });
 
 // 定型文の設定
@@ -4762,7 +4743,7 @@ function profileRequestWatch(code) {
   }, (err) => console.warn('profile request listen failed', code, err));
 }
 setInterval(() => {
-  if (fbReady && fbUser) profileRequestLocalList().forEach((r) => profileRequestWatch(r.code));
+  if (fbReady && fbUser && !TaskareVault.needsReview()) profileRequestLocalList().forEach((r) => profileRequestWatch(r.code));
 }, 5000);
 
 // ─ 相手側: ?profwrite=コード で開いたら、本人が書くプロフィール帳フォームを出す ─
@@ -5373,7 +5354,8 @@ function backupFilename() {
   return `task-calendar-backup-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.json`;
 }
 function downloadBackup() {
-  const blob = new Blob([JSON.stringify({ taskCalendarBackup: 2, savedAt: new Date().toISOString(), db }, null, 1)], { type: 'application/json' });
+  if (!TaskareVault.ok() && !confirm('保存停止中です。画面上の内容が不完全な可能性があります。緊急用に別ファイルへ保存しますか？')) return false;
+  const blob = new Blob([JSON.stringify(TaskareVault.backup())], { type:'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = backupFilename();
@@ -5382,8 +5364,7 @@ function downloadBackup() {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 $('#backup-export').addEventListener('click', () => {
-  downloadBackup();
-  flashToast('バックアップを書き出しました（ファイル）');
+  if (downloadBackup()!==false) flashToast('バックアップの保存先を確認してください');
 });
 $('#backup-import').addEventListener('click', () => $('#backup-file').click());
 $('#backup-file').addEventListener('change', async (e) => {
@@ -5392,14 +5373,7 @@ $('#backup-file').addEventListener('change', async (e) => {
   if (!file) return;
   try {
     const data = JSON.parse(await file.text());
-    const incoming = data.taskCalendarBackup ? data.db : (data.tasks && data.settings ? data : null); // 素のdbも受け付ける
-    if (!incoming || !Array.isArray(incoming.tasks)) { flashToast('バックアップファイルではないようです'); return; }
-    downloadBackup(); // 安全弁: 復元前に現在のデータも書き出しておく
-    db = { ...defaultDb(), ...incoming, settings: { ...defaultDb().settings, ...(incoming.settings || {}) } };
-    save();
-    applyTheme(); applyFont(); applySize(); applyStyle(); applyPalette(); applyZoomLock(); applyStickyHeader();
-    renderAll();
-    flashToast('バックアップから復元しました');
+    await TaskareVault.restore(data);
   } catch (err) {
     flashToast('読み込めませんでした（JSONファイルを選んでね）');
   }
@@ -7765,7 +7739,7 @@ function gcalItemsFor(key) {
   if (!g || g.on === false) return [];
   gcalEnsureMonth(key); // 未取得の月なら裏で取得→届いたら再描画
   return (gcalEvents[key] || [])
-    // このアプリ側に同じ予定（同日・同時刻・同タイトル）があれば重複表示しない
+    .filter(e => !e.id || ![...db.tasks,...db.events].some(x => x.gcalId === e.id))
     .filter((e) => !db.events.some((l) => l.date === key && (l.time || '') === (e.time || '') && l.title === e.title))
     .map((e) => ({ kind: 'gcal', id: `g${e.id}@${key}`, ref: e, key, title: e.title, time: e.time, timeEnd: e.timeEnd || null, minutes: null, repeat: null, done: false }));
 }
@@ -7775,6 +7749,7 @@ const TC_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Tokyo';
 function gcalCanWrite() { return Boolean(gcalToken() || (db.settings.gcal && db.settings.gcal.refresh && gcalWorkerCfg())); }
 
 async function gcalWrite(method, path, body) {
+  if (!TaskareVault.ok() || TaskareVault.needsReview()) throw Error('restore');
   const token = gcalToken() || await gcalRefreshIfNeeded(); // 切れていたら自動で更新（常時連携）
   if (!token) throw new Error('no-token');
   const res = await fetch(`https://www.googleapis.com/calendar/v3/${path}`, {
@@ -7967,12 +7942,24 @@ async function startFirebase() { // SDKは必要になった時だけ読み込�
     flashToast(`ログインできませんでした（${(err && err.code) || 'unknown'}）`);
   });
   window.firebase.auth().onAuthStateChanged((user) => {
+    TaskareVault.stop();
+    shUnlistenAll();
     fbUser = user;
     window.TaskareBuddy?.controller?.identity();
     if (user) {
+      if (!TaskareVault.validOwner(user.uid,user.email)) {
+        setSyncStatus('error');
+        flashToast('別のアカウントです。元のアカウントでログインしてください');
+        fbUser = null;
+        window.firebase.auth().signOut().catch(()=>{});
+        return;
+      }
       db.settings.syncUser = { email: user.email || '' };
-      persistLocal();
-      cloudPullOrPush().finally(shListenAll); // 自分のデータ復元後に共有の購読を開始
+      if (!persistLocal()) return;
+      if (TaskareVault.enabled()) TaskareVault.sync();
+      if (!TaskareVault.needsReview()) shListenAll();
+    } else {
+      setSyncStatus('off');
     }
     if (ui.screen === 'settings') { renderSyncCard(); renderSharedCard(); }
   });
@@ -7980,6 +7967,11 @@ async function startFirebase() { // SDKは必要になった時だけ読み込�
 }
 function userDocRef() { return window.firebase.firestore().collection('users').doc(fbUser.uid); }
 
+async function redirectLogin(provider) {
+  sessionStorage.setItem('taskare-redirect-login','1');
+  try { await window.firebase.auth().signInWithRedirect(provider); }
+  catch (error) { sessionStorage.removeItem('taskare-redirect-login'); throw error; }
+}
 async function cloudLogin() {
   try {
     setSyncStatus('loading');
@@ -7988,12 +7980,12 @@ async function cloudLogin() {
     const provider = new window.firebase.auth.GoogleAuthProvider();
     // ホーム画面から開いたPWA（standalone）はポップアップが開けないことが多い → 最初からリダイレクト方式
     const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-    if (standalone) { await window.firebase.auth().signInWithRedirect(provider); return; }
+    if (standalone) { await redirectLogin(provider); return; }
     await window.firebase.auth().signInWithPopup(provider);
   } catch (err) {
     const code = (err && err.code) || '';
     if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment' || code === 'auth/cancelled-popup-request') {
-      try { await window.firebase.auth().signInWithRedirect(new window.firebase.auth.GoogleAuthProvider()); return; } catch (e2) { err = e2; }
+      try { await redirectLogin(new window.firebase.auth.GoogleAuthProvider()); return; } catch (e2) { err = e2; }
     }
     console.warn('login failed', err);
     setSyncStatus('error');
@@ -8043,6 +8035,7 @@ async function cloudResetPass() {
 }
 
 async function cloudLogout() {
+  TaskareVault.stop();
   try { if (fbReady) await window.firebase.auth().signOut(); } catch (err) { /* ローカルは無事 */ }
   shUnlistenAll();
   fbUser = null;
@@ -8053,82 +8046,34 @@ async function cloudLogout() {
   renderAll();
 }
 
-/* ドキュメント単位の後勝ち（Phase A）: リモートが新しければ取り込み、そうでなければ押し上げる */
-async function cloudPullOrPush() {
-  if (db.settings.syncEnabled === false) { setSyncStatus('off'); return; } // 同期オフ（ログインだけの状態）
-  try {
-    setSyncStatus('loading');
-    const snap = await userDocRef().get();
-    const remote = snap.exists ? snap.data() : null;
-    if (remote && (remote.updatedAt || 0) > (db.updatedAt || 0)) {
-      SYNC_KEYS_ARR.forEach((k) => {
-        if (!Array.isArray(remote[k])) return;
-        // 共有カレンダーの項目はユーザードキュメントに含めない（共有ドキュメントが正）ので、ローカル分を保持
-        db[k] = (k === 'tasks' || k === 'events')
-          ? remote[k].filter((x) => !isSharedCal(x.calendarId)).concat(db[k].filter((x) => isSharedCal(x.calendarId)))
-          : remote[k];
-      });
-      SYNC_KEYS_OBJ.forEach((k) => { if (remote[k] && typeof remote[k] === 'object') db[k] = remote[k]; });
-      db.updatedAt = remote.updatedAt;
-      db.settings.lastSyncAt = Date.now();
-      persistLocal();
-      renderAll();
-      flashToast('クラウドのデータを読み込みました');
-      setSyncStatus('synced');
-    } else {
-      await cloudPush();
-    }
-  } catch (err) {
-    console.warn('sync failed', err);
-    syncErrCode = fbErrCode(err);
-    setSyncStatus('error');
-  }
-}
-async function cloudPush() {
-  if (!fbReady || !fbUser) return;
-  const payload = { updatedAt: db.updatedAt || Date.now() };
-  SYNC_KEYS_ARR.forEach((k) => { payload[k] = (k === 'tasks' || k === 'events') ? db[k].filter((x) => !isSharedCal(x.calendarId)) : (db[k] || []); });
-  SYNC_KEYS_OBJ.forEach((k) => { payload[k] = db[k]; });
-  await userDocRef().set(payload);
-  db.settings.lastSyncAt = Date.now();
-  persistLocal();
-  setSyncStatus('synced');
-}
-function scheduleCloudPush() {
-  if (!fbUser || db.settings.syncEnabled === false) return;
-  clearTimeout(fbPushTimer);
-  fbPushTimer = setTimeout(() => { cloudPush().catch((err) => { syncErrCode = fbErrCode(err); setSyncStatus('error'); }); }, 2500);
-}
+function scheduleCloudPush() { TaskareVault.schedule(); }
 
 function renderSyncCard() {
   const wrap = $('#sync-body');
   if (!wrap) return;
   wrap.textContent = '';
-  if (db.settings.syncUser) {
+  if (db.settings.syncUser && fbUser) {
     const row = el('div', 'sync-row');
     row.append(el('span', 'sync-email', db.settings.syncUser.email || 'ログイン中'));
     const syncOn = db.settings.syncEnabled !== false;
     const st = el('span', `sync-state${syncStatus === 'synced' ? ' ok' : syncStatus === 'error' ? ' err' : ''}`);
-    st.textContent = !syncOn ? '同期オフ（この端末にのみ保存）'
-      : syncStatus === 'synced'
-      ? `同期済み ${db.settings.lastSyncAt ? new Date(db.settings.lastSyncAt).toTimeString().slice(0, 5) : ''}`
-      : syncStatus === 'loading' ? '同期中…'
-      : syncStatus === 'error' ? `同期エラー: ${syncErrCode || '不明'}${/permission/i.test(syncErrCode) ? '（Firestoreのルール未設定が原因の可能性大）' : ''}（ローカルには保存されています）`
-      : syncStatus === 'offline' ? 'オフライン（復帰後に同期します）' : '接続待ち…';
+    st.textContent = TaskareVault.describe();
     row.append(st);
     wrap.append(row);
+    TaskareVault.panel(wrap);
     // 同期する・しないの切替（ログインしたままでもオフにできる）
     const tg = el('label', 'sync-toggle');
     const cb = document.createElement('input');
     cb.type = 'checkbox';
     cb.checked = syncOn;
     cb.addEventListener('change', () => {
+      TaskareVault.stop();
       db.settings.syncEnabled = cb.checked;
-      persistLocal();
-      if (cb.checked) cloudPullOrPush(); else setSyncStatus('off');
+      if (!TaskareVault.toggle(cb.checked)) return;
+      if (cb.checked) TaskareVault.sync(true); else setSyncStatus('off');
       renderSyncCard();
     });
-    tg.append(cb, ' カレンダーをクラウドと同期する');
+    tg.append(cb, ' 記録と家計簿を同期する');
     wrap.append(tg);
     const out = el('button', 'cta ghost', 'ログアウト');
     out.type = 'button';
@@ -8162,10 +8107,21 @@ function renderSyncCard() {
 }
 
 // 以前ログインしていたら起動時に静かに再接続（オフラインならスキップ）
-if (db.settings.syncUser && navigator.onLine) {
+function returningFromLogin() {
+  try {
+    const redirect = sessionStorage.getItem('taskare-redirect-login');
+    sessionStorage.removeItem('taskare-redirect-login');
+    return redirect === '1';
+  } catch { return false; }
+}
+if ((returningFromLogin() || (db.settings.syncUser && !TaskareVault.needsReview())) && navigator.onLine && TaskareVault.ok()) {
   ensureFirebase().catch(() => setSyncStatus('error'));
 }
-window.addEventListener('online', () => { if (db.settings.syncUser) ensureFirebase().then(() => { if (fbUser) cloudPush().catch(() => setSyncStatus('error')); }).catch(() => {}); });
+window.addEventListener('online', () => {
+  if (db.settings.syncUser && db.settings.syncEnabled!==false && !fbReady && !TaskareVault.needsReview() && TaskareVault.ok()) {
+    ensureFirebase().catch(()=>setSyncStatus('error'));
+  }
+});
 
 /* ========== v10: 共有カレンダー（Firebase Phase B）==========
    Firestoreの shared/{招待コード} 1ドキュメント = 1共有カレンダー。
@@ -8361,6 +8317,7 @@ function scheduleSharedPush() {
   if (!fbUser || !db.sharedJoined.length) return;
   clearTimeout(shPushTimer);
   shPushTimer = setTimeout(() => {
+    if (TaskareVault.needsReview() || !TaskareVault.ok()) return;
     db.sharedJoined.forEach((code) => shPush(code).catch((err) => console.warn('shared push failed', code, err)));
   }, 3000);
 }
@@ -10005,6 +9962,7 @@ function notionUnsyncedKeys(untilKey = todayKey()) {
 }
 
 async function notionPush(key, { silent = true } = {}) {
+  if (TaskareVault.needsReview() || !TaskareVault.ok()) return false;
   const n = notionCfg();
   if (!notionReady()) { if (!silent) flashToast('先にNotion連携の設定（URL・合言葉・DB ID）を入れてね'); return false; }
   const payload = notionDayPayload(key);
@@ -10181,6 +10139,7 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && db.settings.paletteRotation) refreshRotation();
 });
 
+TaskareVault.boot();
 applyTheme();
 applyFont();
 applySize();
