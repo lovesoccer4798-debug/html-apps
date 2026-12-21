@@ -36,7 +36,7 @@ function insertDayLogLink(textarea) {
     if (!url) { error.textContent = 'http:// または https:// で始まるURLを入力してください。'; return; }
     const label = fields.label.value.trim().replace(/[\[\]\n]/g, ' ');
     const value = label ? `[${label}](${url.replace(/\)/g, '%29')})` : url;
-    if (textarea.value.length - (end - start) + value.length > textarea.maxLength) { error.textContent = '文字数の上限を超えています。'; return; }
+    if (textarea.maxLength >= 0 && textarea.value.length - (end - start) + value.length > textarea.maxLength) { error.textContent = '文字数の上限を超えています。'; return; }
     textarea.setRangeText(value, start, end, 'end'); textarea.dispatchEvent(new Event('input', { bubbles: true }));
     close(); textarea.focus();
   };

@@ -135,7 +135,10 @@ const path = require('node:path');
       return file;
     });
     await a.setInputFiles('#backup-file',{name:'dummy.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(copy))});
-    await a.locator('#vault-dialog [data-choice=merge]').click();
+    await Promise.all([
+      a.waitForEvent('load',{timeout:8000}),
+      a.locator('#vault-dialog [data-choice=merge]').click()
+    ]);
     await a.waitForFunction(()=>typeof TaskareVault!=='undefined' && TaskareVault.needsReview());
     const restored=await a.evaluate(async()=>{
       const date='2026-01-01';

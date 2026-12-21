@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v127';
+const APP_VERSION = 'v128';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -2444,7 +2444,7 @@ function renderOrigin() {
     tab.tabIndex = kind === key ? 0 : -1;
     tab.innerHTML = ICONS[info.icon];
     tab.append(el('span', '', info.label));
-    const count = originNotes().filter((n) => n.kind === key).length;
+    const count = originNotes().filter((n) => (n.kind === 'stop' ? 'stop' : 'value') === key).length;
     tab.append(el('span', 'origin-count mono', String(count)));
     tab.addEventListener('click', () => { ui.originKind = key; renderOrigin(); });
     tab.addEventListener('keydown', (event) => {
@@ -2459,7 +2459,7 @@ function renderOrigin() {
   list.textContent = '';
   list.dataset.kind = kind;
   list.setAttribute('aria-labelledby', `origin-tab-${kind}`);
-  const notes = originNotes().filter((n) => n.kind === kind)
+  const notes = originNotes().filter((n) => (n.kind === 'stop' ? 'stop' : 'value') === kind)
     .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || (b.createdAt || 0) - (a.createdAt || 0));
   if (!notes.length) {
     const empty = el('div', 'origin-empty');
@@ -2476,7 +2476,7 @@ function renderOrigin() {
     const head = el('div', 'origin-entry-head');
     const badge = el('span', 'origin-badge');
     badge.innerHTML = ICONS[ORIGIN_KINDS[kind].icon];
-    badge.append(document.createTextNode(ORIGIN_KINDS[kind].label));
+    badge.append(document.createTextNode(note.kind === kind ? ORIGIN_KINDS[kind].label : '種類を確認してください'));
     const actions = el('div', 'origin-actions');
     const pin = originIconButton('pin', note.pinned ? '固定を外す' : '上に固定', () => {
       note.pinned = !note.pinned; note.updatedAt = Date.now(); save(); renderOrigin();
@@ -2535,7 +2535,7 @@ function editOrigin(note = null) {
   Object.entries(ORIGIN_KINDS).forEach(([key, value]) => {
     const option = el('option', '', value.label); option.value = key; kind.append(option);
   });
-  kind.value = note?.kind || ui.originKind || 'value';
+  kind.value = note ? (note.kind === 'stop' ? 'stop' : 'value') : ui.originKind || 'value';
   kindLabel.append(kind); form.append(kindLabel);
   const field = (label, value, maxLength, multiline = false) => {
     const wrapper = el('label', 'f-label', label);
@@ -2594,7 +2594,13 @@ function editOrigin(note = null) {
       reflection: reflection.value.trim(), pinned: pin.checked, createdAt: note?.createdAt || now, updatedAt: now };
     const index = originNotes().findIndex((n) => n.id === saved.id);
     if (index < 0) db.originNotes.push(saved); else db.originNotes[index] = saved;
-    ui.originKind = saved.kind; save(); dirty = false; close(true); renderOrigin();
+    if (!save()) {
+      if (index < 0) db.originNotes.pop(); else db.originNotes[index] = note;
+      submit.textContent = '未保存です。入力をコピーしてください';
+      dirty = true;
+      return;
+    }
+    ui.originKind = saved.kind; flashToast('端末に保存しました'); dirty = false; close(true); renderOrigin();
   });
   title.addEventListener('input', () => title.setCustomValidity(''));
   body.append(form);
@@ -2715,7 +2721,7 @@ const HELP_FAQ = [
     { q: '場所や予定から振り返るには？', a: '「振り返り」の下にある「場所から振り返る」「予定から振り返る」を開きます。場所は予定とタスクが対象で、予定名は同じタイトルが2回以上あると表示されます。' },
   ]],
   ['日記・記念日', [
-    { q: '音声で日記を書きたい', a: '日ビュー下部の「あのね。ノート」を開き、入力欄でキーボードの音声入力を使えます。ノート名は設定で変更できます。', more: '日記は2000文字までです。Buddyは日記を自動で読みません。Notion連携済みなら「この日をNotionに送る」でその日の記録を送れます。' },
+    { q: '音声で日記を書きたい', a: '日ビュー下部の「あのね。ノート」を開き、入力欄でキーボードの音声入力を使えます。ノート名は設定で変更できます。', more: '長文も入力できます。端末と同期の容量には上限があります。Buddyは日記を自動で読みません。Notion連携済みなら「この日をNotionに送る」でその日の記録を送れます。' },
     { q: '誕生日を記念日フォルダにまとめたい', a: '「記念日 → ＋ フォルダ」で「誕生日」を作成。記念日の追加・編集でフォルダを選び保存します。フォルダを解除しても中の記念日は未分類に残ります。', more: '個別に通知日を選べます。通知の設定と端末の許可も確認してください。タブがない場合は「設定 → 見た目・表示 → 表示する項目」で表示します。' },
   ]],
   ['プロフィール帳', [
@@ -2915,13 +2921,14 @@ function appendDayRecords(body, key) {
     send.disabled = true;
     send.textContent = '送信中…';
     try {
-      await notionPush(key, { silent: false });
+      await notionPush(key, { silent: false, archive: true });
     } finally {
       send.disabled = false;
       send.textContent = 'この日をNotionに送る';
     }
   });
   body.append(send);
+  if ((db.dayLogs[key]||'').length>2000) body.append(el('p','hint','長文はこのボタンでNotionのページ本文にも残せます。内容が変わると別の版を追記します。中継の更新が必要です。'));
 }
 
 function renderDay(body) {
@@ -3009,7 +3016,8 @@ function buildDayLogCard(key) {
     const ta = document.createElement('textarea');
     ta.className = 'daylog-input';
     ta.rows = 6;
-    ta.maxLength = 2000;
+    const warning = el('p', 'hint');
+    warning.setAttribute('role','alert');
     ta.placeholder = '今日はどんな一日だった？　まるっと書き残しておこう。';
     ta.value = text;
     const original = text; // キャンセル時はここへ戻す
@@ -3017,9 +3025,9 @@ function buildDayLogCard(key) {
     ta.addEventListener('input', () => {
       const v = ta.value.trim();
       if (v) db.dayLogs[key] = ta.value; else delete db.dayLogs[key];
-      save();
+      warning.textContent = save() ? '' : '未保存です。画面を閉じる前に全文をコピーしてください。';
     });
-    card.append(ta);
+    card.append(ta,warning);
     const acts = el('div', 'daylog-acts');
     const linkB = el('button', 'iconbtn', '');
     linkB.type = 'button'; linkB.innerHTML = ICONS.link;
@@ -3028,7 +3036,7 @@ function buildDayLogCard(key) {
     acts.append(linkB);
     const saveB = el('button', 'cta', '保存');
     saveB.type = 'button';
-    saveB.addEventListener('click', () => { ui.dayLogEditKey = null; renderAll(); });
+    saveB.addEventListener('click', () => { if (warning.textContent) return; ui.dayLogEditKey = null; renderAll(); });
     const cancelB = el('button', 'cta ghost', 'キャンセル');
     cancelB.type = 'button';
     cancelB.addEventListener('click', () => {
@@ -4214,10 +4222,13 @@ function renderPeopleBook() {
   const body = $('#peoplebook-body');
   if (!body) return;
   body.textContent = '';
-  const names = allPeopleNames();
+  const names = allPeopleNames().filter(n => !db.peopleProfiles?.[n]?._removed);
   const groups = peopleGroups();
 
   const tools = el('div', 'card peoplebook-tools');
+  const style = el('button','cta ghost','着せ替え');
+  style.onclick=()=>ProfilePaper.choose();
+  tools.append(style);
   const toolHead = el('div', 'peoplebook-tools-head');
   const countLabel = el('p', 'section-label', `プロフィール帳（${names.length}人）`);
   toolHead.append(countLabel);
@@ -4319,6 +4330,7 @@ function renderPeopleBookResults(names = allPeopleNames(), groups = peopleGroups
   results.textContent = '';
   const card = el('div', 'card peoplebook-card');
   if (!names.length) {
+    ProfilePaper.decorate(card,db.settings.profilePaper);
     card.append(el('p', 'hint', 'まだ人がいません。予定の「誰と」に名前を入れるか、設定の「人の管理」で追加するとここに並びます。'));
     results.append(card);
     return;
@@ -4351,6 +4363,10 @@ function renderPeopleBookResults(names = allPeopleNames(), groups = peopleGroups
     return;
   }
 
+  const bulk=el('button','cta ghost','選択');
+  bulk.onclick=()=>ProfilePaper.bulk(true,entries.map(it=>({id:it.name,label:it.name})));
+  results.append(bulk);
+  ProfilePaper.decorate(card,db.settings.profilePaper);
   const rowFor = (it) => {
     const { name, prof, meta: pmeta, filled, evCount } = it;
     const row = el('div', `person-row peoplebook-row${pmeta.favorite ? ' is-favorite' : ''}`);
@@ -4443,7 +4459,9 @@ function renderPerson() {
   const prof = personProfile(name);
 
   // プロフィール帳（読むのが目的なので先に置く）
-  body.append(ui.personEdit ? buildProfileEdit(name, prof) : buildProfileView(name, prof));
+  const sheet=ui.personEdit ? buildProfileEdit(name, prof) : buildProfileView(name, prof);
+  ProfilePaper.decorate(sheet,db.settings.profilePaper);
+  body.append(sheet);
 
   // 一緒の予定（思い出）
   const evs = personEventList(name);
@@ -4536,7 +4554,7 @@ function buildProfileView(name, prof) {
   if (rest > 0) card.append(el('p', 'prof-rest', `まだ書いていない項目が${rest}つあります`));
   const invite = el('button', 'cta ghost prof-ask-btn', '本人に書いてもらうリンクを作る');
   invite.type = 'button';
-  invite.addEventListener('click', () => issueProfileRequest(name));
+  invite.addEventListener('click', () => ProfilePaper.choose(name));
   card.append(invite);
   const guest = buildProfileGuestbookView(name, prof);
   if (guest) card.append(guest);
@@ -4681,7 +4699,7 @@ function buildProfileEdit(name, prof) {
 }
 
 function profileRequestDocRef(code) { return window.firebase.firestore().collection('profileRequests').doc(code); }
-function profileRequestUrl(code) { return `${location.origin}${location.pathname}?profwrite=${code}`; }
+function profileRequestUrl(code,paper) { return `${location.origin}${location.pathname}?profwrite=${code}${paper && paper!=='plain'?'&paper='+encodeURIComponent(paper):''}`; }
 function profileRequestLocalList() {
   const list = [];
   Object.keys(db.peopleProfiles || {}).forEach((personName) => {
@@ -4694,7 +4712,7 @@ function profileRequestLocalList() {
   });
   return list;
 }
-async function issueProfileRequest(name) {
+async function issueProfileRequest(name,paper) {
   if (!fbReady || !fbUser) { flashToast('リンク発行にはログインが必要です（設定→アカウントと同期）'); return; }
   const code = Math.random().toString(36).slice(2, 10);
   const owner = (db.settings.userName || db.settings.senderName || '').trim() || '友だち';
@@ -4711,7 +4729,7 @@ async function issueProfileRequest(name) {
   };
   try {
     await profileRequestDocRef(code).set(doc);
-    const url = profileRequestUrl(code);
+    const url = profileRequestUrl(code,paper);
     const prof = personProfile(name);
     prof._requests = Array.isArray(prof._requests) ? prof._requests : [];
     prof._requests.unshift({ code, personName: name, url, createdAt: Date.now(), importedIds: [] });
@@ -4748,7 +4766,8 @@ function profileRequestWatch(code) {
   profileRequestWatched[code] = true;
   profileRequestDocRef(code).onSnapshot((snap) => {
     const d = snap.data();
-    const n = importProfileResponses(req, d);
+    const current=profileRequestLocalList().find(r=>r.code===code);
+    const n = importProfileResponses(current, d);
     if (n) flashToast(`${req.personName}さんのプロフィール帳回答が届きました`);
   }, (err) => console.warn('profile request listen failed', code, err));
 }
@@ -4762,6 +4781,7 @@ setInterval(() => {
   if (!code) return;
   const scrim = el('div', 'meet-scrim prof-public-scrim');
   const card = el('div', 'meet-card prof-public-card');
+  ProfilePaper.decorate(card,new URLSearchParams(location.search).get('paper'));
   card.append(el('p', 'meet-title', 'プロフィール帳を書く'));
   const bodyEl = el('div', 'meet-body');
   bodyEl.append(el('p', 'hint', '読み込み中…'));
@@ -4921,6 +4941,7 @@ function renderPeopleCard() {
     if (db.people.includes(v)) { flashToast('登録済みです'); return; }
     if (db.people.length >= MAX_PEOPLE) { flashToast(`上限（${MAX_PEOPLE}人）に達しました`); return; }
     db.people.push(v);
+    if(db.peopleProfiles?.[v]?._removed) delete db.peopleProfiles[v]._removed;
     input.value = '';
     save(); renderPeopleCard();
   });
@@ -9493,6 +9514,11 @@ function renderAnniv() {
   notify.addEventListener('click', () => { setScreen('settings'); $('#reminder-settings').closest('.acc')?.classList.add('is-open'); $('#reminder-settings').scrollIntoView({ block: 'center' }); });
   body.append(notify);
   const entries = renderAnnivFolders(body);
+  if(entries.length) {
+    const bulk=el('button','cta ghost','選択');
+    bulk.onclick=()=>ProfilePaper.bulk(false,entries.map(a=>({id:a.id,label:a.title+'　'+a.date})));
+    body.append(bulk);
+  }
   const due = TaskareReminders.due(entries, todayKey());
   if (due.length) body.append(el('p', 'reminder-today', due.map((a) => `${a.title}：${a.days ? `あと${a.days}日` : '今日'}`).join(' / ')));
 
@@ -9993,7 +10019,7 @@ function notionUnsyncedKeys(untilKey = todayKey()) {
   });
 }
 
-async function notionPush(key, { silent = true } = {}) {
+async function notionPush(key, { silent = true, archive = false } = {}) {
   if (TaskareVault.needsReview() || !TaskareVault.ok()) return false;
   const n = notionCfg();
   if (!notionReady()) { if (!silent) flashToast('先にNotion連携の設定（URL・合言葉・DB ID）を入れてね'); return false; }
@@ -10003,9 +10029,12 @@ async function notionPush(key, { silent = true } = {}) {
     const res = await fetch(n.url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-TC-Secret': n.secret },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...payload, archiveDiary: archive && payload.diary?.length > 2000 }),
     });
     const data = await res.json().catch(() => ({}));
+    if (data.ok && ((archive && payload.diary?.length > 2000 && !data.archived) || (payload.diary?.length > 95000 && !data.fullDiary))) {
+      data.error = '本文保存未確認・Notion中継を更新してください';
+    }
     if (!res.ok || data.error || data.ok !== true) {
       const code = [data.error || res.status, data.status].filter(Boolean).join(' ');
       n.syncErrors = n.syncErrors || {};
@@ -10020,7 +10049,7 @@ async function notionPush(key, { silent = true } = {}) {
     n.lastPushAt = Date.now();
     n.lastPushKey = key;
     persistLocal();
-    if (!silent) flashToast(data.updated ? 'Notionのページを更新しました' : 'Notionにページを作成しました');
+    if (!silent) flashToast(data.archived ? 'Notionのページ本文にも保存しました' : data.updated ? 'Notionのページを更新しました' : 'Notionにページを作成しました');
     if (ui.screen === 'settings') renderNotionCard();
     return true;
   } catch (err) {

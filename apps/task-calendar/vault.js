@@ -3,7 +3,7 @@
 // v3 keeps the calendar and ledger atomic. Legacy clients cannot write this key.
 const TaskareVault = (() => {
   const KEY = 'nest.task-calendar.v3';
-  const SETTINGS = ('theme accent font monthStyle fontSize sleepMode zoomLock styleVariant monthEdge monthHideRoutines invertEvents monthChipCenter startView timerStyle notePrivDefault appIcon userName senderName peopleGroups hidden edgeCals edgePeople dayLogName cardMaterial designFavorites favPresets navIcons navStyle palette paletteRotation schedTemplate stickyHeader tintTimed toggleAnimal bookingTemplate bookingInvitationTemplate').split(' ');
+  const SETTINGS = ('profilePaper theme accent font monthStyle fontSize sleepMode zoomLock styleVariant monthEdge monthHideRoutines invertEvents monthChipCenter startView timerStyle notePrivDefault appIcon userName senderName peopleGroups hidden edgeCals edgePeople dayLogName cardMaterial designFavorites favPresets navIcons navStyle palette paletteRotation schedTemplate stickyHeader tintTimed toggleAnimal bookingTemplate bookingInvitationTemplate').split(' ');
   const json = JSON.stringify;
   const clone = value => JSON.parse(json(value));
   const same = (a,b) => json(a) === json(b);
@@ -168,6 +168,11 @@ const TaskareVault = (() => {
     let removed=0, significant=false;
     function choose(a,b,c,path) {
       if(same(a,b)) return a;
+      if(base && path==='originNotes' && c!==undefined && (a===undefined || b===undefined)) {
+        conflicts.push(path);
+        significant=true;
+        return prefer==='cloud'?b:a;
+      }
       if(base && same(a,c)) return b;
       if(base && same(b,c)) return a;
       if(!base && (a===undefined || b===undefined)) return a===undefined?b:a;
@@ -183,7 +188,7 @@ const TaskareVault = (() => {
         else if(a.has(key)||b.has(key)) lost++;
       }
       removed+=lost;
-      if(lost && (lost>=5 || lost*3>=Math.max(a.size,b.size))) significant=true;
+      if(lost && (path==='originNotes' || lost>=5 || lost*3>=Math.max(a.size,b.size))) significant=true;
       return items;
     }
     const arr=(a,b,c,k)=>Array.from(rows(keyed(a),keyed(b),keyed(c),k).values());
@@ -420,7 +425,7 @@ const TaskareVault = (() => {
         const choices=[['local',merged.conflicts.length?'結合して競合は端末を優先':'内容を確認して同期する']];
         if(merged.conflicts.length) choices.push(['cloud','結合して競合はクラウドを優先']);
         const source=head?'保護クラウド':old?'旧クラウド':'新規';
-        const description=(upgrade?'分割保存に切り替えます。先に全端末を更新し、ファイルを保存してください。旧版は同期できなくなり、通常保存には戻せません。':split?'分割保存で同期します。':'')+`端末 ${fmt(db.updatedAt)} ／ ${source} ${fmt(head?.at||old?.updatedAt)}。家計簿もこのアカウントに保存します。${merged.conflicts.length?('競合 '+merged.conflicts.length+'件。優先する側を選びます。'):''}${merged.removed?('削除反映 '+merged.removed+'件。'):''}同期前の控えを端末に残します。`;
+        const description=(upgrade?'分割保存に切り替えます。先に全端末を更新し、ファイルを保存してください。旧版は同期できなくなり、通常保存には戻せません。':split?'分割保存で同期します。':'')+`端末 ${fmt(db.updatedAt)} ／ ${source} ${fmt(head?.at||old?.updatedAt)}。家計簿もこのアカウントに保存します。${merged.conflicts.length?('競合 '+merged.conflicts.length+'件。優先する側を選びます。'):''}${merged.conflicts.includes('originNotes')?'原点ノートに差があります。残したい記録がある側を優先してください。':''}${merged.removed?('削除反映 '+merged.removed+'件。'):''}同期前の控えを端末に残します。`;
         const choice=await dialog('同期する内容を確認',description,choices,[['端末',local],...(remote?[[source,remote]]:[]),['結合後',merged.data]]);
         if(!choice) return;
         guard();
@@ -522,6 +527,47 @@ const TaskareVault = (() => {
         payload:{db:combined(copy.data),ledger:copy.data.ledger}});
     } catch { flashToast('クラウドの控えを読み取れませんでした'); }
   }
+  async function findOrigins() {
+    if(meta.owner && fbUser && meta.owner!==fbUser.uid) return flashToast('元のアカウントで確認してください');
+    const {dialog,body}=openUtilityDialog('原点ノートの控え');
+    const info=el('p','hint','端末内を確認しています。閉じると中止できます。');
+    body.append(info);
+    const token=epoch;
+    const found=new Map();
+    const current=new Set(db.originNotes.map(n=>n.id));
+    try {
+      const keys=(await record(null)).filter(k=>{
+        const [type,value,owner]=k.split(':');
+        return type==='base' ? value===meta.owner :
+          ['day','copy'].includes(type) && (owner==='local'||owner===meta.owner);
+      });
+      for(const key of keys) {
+        if(!dialog.open || token!==epoch) return;
+        const copy=await record(key);
+        const notes=key.startsWith('base:')?copy?.originNotes:copy?.payload?.db?.originNotes;
+        for(const n of notes||[]) {
+          if(!n?.id || current.has(n.id)) continue;
+          const old=found.get(n.id);
+          if(!old || (old.updatedAt||0)<(n.updatedAt||0)) found.set(n.id,n);
+        }
+      }
+      if(token!==epoch || !dialog.open) return;
+      info.textContent=found.size?'今の一覧にない記録です。必要な文章をコピーできます。表示だけでは復元されません。':'この端末の控えに、今の一覧にない記録は見つかりませんでした。';
+      for(const n of found.values()) {
+        const item=el('details');
+        const text=[n.title,n.reason,...(n.sources||[]).map(s=>[s.title,s.url].filter(Boolean).join(' ')),n.reflection].filter(Boolean).join('\n\n');
+        const preview=el('textarea','prof-input');
+        preview.readOnly=true;preview.value=text;preview.rows=7;
+        const copy=el('button','cta ghost','文章をコピー');
+        copy.onclick=async()=>{
+          try { await navigator.clipboard.writeText(text);copy.textContent='コピーしました'; }
+          catch { preview.focus();preview.select();copy.textContent='選択した文章をコピーしてください'; }
+        };
+        item.append(el('summary','',n.title),preview,copy);
+        body.append(item);
+      }
+    } catch { info.textContent='端末の控えをすべて確認できませんでした。'; }
+  }
   async function browse() {
     try {
       const keys=(await record(null)).filter(k=>/^(copy|day):/.test(k) && (k.split(':')[2]===(meta.owner||'local') || k.split(':')[2]==='local'));
@@ -539,6 +585,7 @@ const TaskareVault = (() => {
     if(blocked) alertStorage();
     else if(raw) daily();
     $('#vault-history').onclick=browse;
+    $('#origin-history').onclick=findOrigins;
     window.addEventListener('storage',e=>{
       if(e.key===KEY || e.key===null) {
         if(stale()) {blocked=true;stop();alertStorage();}
@@ -603,7 +650,13 @@ const TaskareVault = (() => {
       wrap.append(historyButton,el('p','hint','過去の記録を戻したいときに、保存日を選んで件数を確認できます。日付を選ぶだけでは復元されません。'));
     }
   }
-  return {load,store,boot,schedule,sync,enabled,stop,backup,restore,describe,panel,pack,plan,
+  async function protect(reason) {
+    if(stale() || running || restoring) throw Error('busy');
+    const stamp=raw, token=epoch;
+    await checkpoint(reason);
+    if(stale() || stamp!==raw || epoch!==token || running || restoring) throw Error('changed');
+  }
+  return {protect,load,store,boot,schedule,sync,enabled,stop,backup,restore,describe,panel,pack,plan,
     book:()=>ledger, writeLedger,toggle:on=>store(db,ledger,{...meta,confirmSync:on}),
     validOwner:(uid,email)=>meta.owner?meta.owner===uid:!db.settings.syncUser?.email||db.settings.syncUser.email===email,ok:()=>!blocked,
     needsReview:()=>restoring || !!meta.review};

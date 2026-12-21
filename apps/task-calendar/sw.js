@@ -3,7 +3,7 @@
 /* Task Calendar service worker — オフラインでも開けるようにする（PWA）。
    スコープはこのアプリのディレクトリのみ。他のNESTアプリには影響しない。 */
 
-const CACHE_NAME = 'task-calendar-v127';
+const CACHE_NAME = 'task-calendar-v128';
 const ASSETS = [
   './assets/scene-sakura.webp',
   './assets/scene-seasalt.webp',
@@ -19,6 +19,8 @@ const ASSETS = [
   './tokens.css?v=115',
   './vendor/readings.js?v=115',
   './event-tools.js?v=116',
+  './profile-paper.js?v=128',
+  './profile-paper.css?v=128',
   './profile-avatar.js?v=119',
   './assets/avatar-sheep.svg',
   './assets/avatar-squirrel.svg',
@@ -31,11 +33,11 @@ const ASSETS = [
   './landscape.css?v=122',
   './ledger.css?v=123',
   './ledger.js?v=124',
-  './vault.js?v=127',
+  './vault.js?v=128',
   './vault.css?v=127',
   './starlight.js?v=126',
   './starlight.css?v=126',
-  './app.js?v=127',
+  './app.js?v=128',
   './friend-poll.js?v=120',
   './friend-poll.css?v=120',
   './wardrobe.js?v=126',
@@ -52,7 +54,7 @@ const ASSETS = [
   './booking.css?v=108',
   './reminder-core.js?v=108',
   './reminder-client.js?v=108',
-  './record-tools.js?v=108',
+  './record-tools.js?v=128',
   './expressive-themes.css?v=121',
   './assets/collage.png',
   './assets/gallery.png',

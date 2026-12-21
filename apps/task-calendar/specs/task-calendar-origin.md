@@ -10,3 +10,6 @@
 - `db.originNotes[]`: id, kind(value/stop), title, reason, sources[{title,url}], reflection, pinned, createdAt, updatedAt。
 - localStorage・個人のFirebase同期・JSONバックアップに含める。共有カレンダーやNotionには送らない。既存データの削除やFirebaseルール変更は不要。
 - 検証: 追加/編集/分類/固定/削除取り消し/再読込、URL検証、表示エスケープ、個人同期のペイロード、スマホ/PC明暗の読みやすさ。
+
+## v128
+端末保存失敗時は入力を残す。分類の欠落を隠さず、原点ノートの削除同期は1件でも比較し、残したい側を選べるようにする。端末の控え・同期一致版から現存しないIDの最新候補を読み取り専用で表示し、自動復元はしない。
