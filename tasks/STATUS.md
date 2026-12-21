@@ -5,6 +5,7 @@
 > 詳細は書かない — このファイルは薄い索引に保ち、詳細は各タスクファイルの作業ログに書く。
 
 - **最終更新**: 2026-12-22
+- **TaskARE v128**　原点ノートの保護、[日記の本文保存](../docs/adr/20261222-task-calendar-diary-archive.md)、プロフ帳と一括整理を隔離検証。実機と本番Workerの更新・確認は未実施。
 - **TaskARE v127**　[分割保存と世代管理](../docs/adr/20261222-task-calendar-vault-capacity.md)。隔離検証済み。実機・本番ルール更新・切り替えは未実施。
 - **TaskARE v126**　[光の粒](../apps/task-calendar/specs/task-calendar-design-styles.md)。背景5種とタイマー3種を追加。明暗・横画面・オフラインを検証。実機確認と公開は未実施。
 - **TaskARE v123**　[自由枠のタッチ調整](../apps/task-calendar/specs/task-calendar-scheduling-mail.md)と[端末内の家計簿](../apps/task-calendar/specs/task-calendar-ledger.md)を追加。Chromeで操作・月別集計・オフライン保存を確認。[PR](https://github.com/lovesoccer4798-debug/html-apps/pulls?q=is%3Apr+head%3Acodex%2Ftaskare-mobile-slots)のレビューとiPhone実機での確認が残る。

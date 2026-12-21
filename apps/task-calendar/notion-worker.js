@@ -90,6 +90,8 @@ export default {
       '名前': { title: [{ text: { content: title || date } }] },
       '日付': { date: { start: date } },
     };
+    const long = typeof diary === 'string' && diary.length > 2000;
+    let archive = long && body.archiveDiary === true;
     if (diary != null) props['日記'] = { rich_text: richText(diary) };
     if (memo != null) props['メモ'] = { rich_text: richText(memo) };
     if (typeof doneCount === 'number') props['できたこと'] = { number: doneCount };
@@ -103,6 +105,14 @@ export default {
     if (bed != null) props['就寝'] = { rich_text: [{ text: { content: String(bed) } }] };
     if (wake != null) props['起床'] = { rich_text: [{ text: { content: String(wake) } }] };
 
+    const size = () => new TextEncoder().encode(JSON.stringify(props)).length;
+    if (props['日記'] && (props['日記'].rich_text.length > 100 || size() > 450000)) {
+      archive = true;
+      delete props['日記'];
+    }
+    if (size()>450000 || Object.values(props).some(p=>p.rich_text?.length>100)) {
+      return json({error:'property-too-large'},413,cors);
+    }
     try {
       // 同じ日付のページを検索 → あれば更新、なければ作成（upsert）
       const q = await fetch(`https://api.notion.com/v1/databases/${dbId}/query`, {
@@ -123,7 +133,11 @@ export default {
         });
       }
       if (!res.ok) return json({ error: 'notion-write', status: res.status, detail: await res.text() }, 502, cors);
-      return json({ ok: true, updated: Boolean(found) }, 200, cors);
+      if (archive) {
+        const page = await res.json();
+        await appendDiary(page.id, diary, headers);
+      }
+      return json({ ok: true, fullDiary: true, archived: archive, updated: Boolean(found) }, 200, cors);
     } catch (e) {
       return json({ error: 'worker', detail: String(e) }, 500, cors);
     }
@@ -134,11 +148,56 @@ function json(obj, status, cors) {
   return new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json', ...cors } });
 }
 
-// 長い本文を Notion の上限（1オブジェクト2000字）に収まる複数チャンクに分割して全文を保持する。
-// 途中で切れず、Notion 側では連結されて表示される（保険で最大50チャンク＝約9.5万字まで）。
+// Split on code point boundaries. Reject oversized properties instead of truncating.
 function richText(str) {
-  const s = String(str);
-  const chunks = [];
-  for (let i = 0; i < s.length && chunks.length < 50; i += 1900) chunks.push({ text: { content: s.slice(i, i + 1900) } });
-  return chunks.length ? chunks : [{ text: { content: '' } }];
+  const chunks=[];
+  let content='';
+  for(const c of String(str)) {
+    if(content.length+c.length>1900) {
+      chunks.push({text:{content}});
+      content='';
+    }
+    content+=c;
+  }
+  chunks.push({text:{content}});
+  return chunks;
+}
+
+// Keep user blocks intact. A partial upload can resume at the first absent paragraph.
+async function appendDiary(id, text, headers) {
+  if(!id || typeof text!=='string') throw Error('invalid-diary');
+  const base='https://api.notion.com/v1/blocks/'+encodeURIComponent(id)+'/children';
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+  const tag=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('').slice(0,16);
+  const existing=new Set();
+  let cursor='';
+  do {
+    const response=await fetch(base+'?page_size=100'+(cursor?'&start_cursor='+encodeURIComponent(cursor):''),{headers});
+    if(!response.ok) throw Error('diary-read-'+response.status);
+    const data=await response.json();
+    for(const block of data.results) {
+      if(block.type==='paragraph') existing.add(block.paragraph.rich_text.map(t=>t.plain_text).join(''));
+    }
+    cursor=data.next_cursor;
+  } while(cursor);
+  const chunks=richText(text);
+  const total=Math.ceil(chunks.length/10);
+  let children=[];
+  async function flush() {
+    if(!children.length) return;
+    const response=await fetch(base,{method:'PATCH',headers,body:JSON.stringify({children})});
+    if(!response.ok) throw Error('diary-append-'+response.status);
+    children=[];
+  }
+  for(let i=0;i<total;i++) {
+    const label='あのね。ノート  '+(i+1)+' / '+total+'  ·  '+tag+'\n';
+    const parts=chunks.slice(i*10,i*10+10);
+    if(existing.has(label+parts.map(t=>t.text.content).join(''))) continue;
+    const block={object:'block',type:'paragraph',paragraph:{rich_text:[
+      {type:'text',text:{content:label},annotations:{bold:true,color:'gray'}},...parts
+    ]}};
+    if(new TextEncoder().encode(JSON.stringify([...children,block])).length>440000) await flush();
+    children.push(block);
+  }
+  await flush();
 }
