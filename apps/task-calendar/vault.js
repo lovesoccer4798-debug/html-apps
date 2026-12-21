@@ -249,6 +249,8 @@ const TaskareVault = (() => {
   }
   function errorText(e) {
     if(/permission|denied/i.test(e?.code||'')) return '保護用の保存先にアクセスできません。設定を確認してください。';
+    if(e.message==='parts') return '分割データが一致しません。反映を停止しました。再比較してください。';
+    if(e.message==='clock') return '控えの日付を確認できません。端末の時計を確認してください。';
     if(e.message==='size') return '同期容量の上限です。ファイルを書き出してください。';
     if(e.message==='changed') return '同期中に変更がありました。再比較してください。';
     if(e.message==='revision' || e.message==='missing') return 'クラウドの世代が一致しません。同期を停止しました。';
@@ -278,31 +280,93 @@ const TaskareVault = (() => {
     fbPushTimer=setTimeout(()=>sync(),ms);
   }
   function baseKey(uid,rev) { return 'base:'+uid+':'+rev; }
-  function cloudRead(snapshot) {
-    if(snapshot.metadata?.fromCache) throw Error('cache');
-    if(!snapshot.exists) return null;
-    const entry=snapshot.data();
-    if(!Number.isSafeInteger(entry.rev) || entry.rev<1 || typeof entry.body!=='string') throw Error('format');
-    return {rev:entry.rev,at:entry.at,body:entry.body,data:checked(JSON.parse(entry.body))};
+  const encoder=new TextEncoder();
+  const limit=split=>split?1650000:900000;
+  function slots(day) {
+    const d=Date.parse(day+'T00:00:00Z')/86400000;
+    const month=Number(day.slice(0,4))*12+Number(day.slice(5,7))-1;
+    return [['d',d,7],['w',Math.floor((d-4)/7),4],['m',month,12]]
+      .map(([prefix,bucket,n])=>({id:prefix+(bucket%n),bucket}));
   }
-  async function publish(service,ref,head,data,guard) {
+  async function digest(bytes) {
+    const hash=await crypto.subtle.digest('SHA-256',bytes);
+    return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
+  }
+  async function encodeParts(body,rev,at) {
+    const bytes=encoder.encode(body);
+    if(bytes.length>limit(true)) throw Error('size');
+    let cut=Math.min(850000,bytes.length);
+    while((bytes[cut]&192)===128) cut--;
+    const decode=b=>new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(b);
+    const parts=[decode(bytes.subarray(0,cut))];
+    if(cut<bytes.length) parts.push(decode(bytes.subarray(cut)));
+    return {header:{format:2,rev,at,count:parts.length,hash:await digest(bytes)},parts};
+  }
+  function putParts(tx,ref,encoded,extra={}) {
+    const {header,parts}=encoded;
+    tx.set(ref,{...header,...extra});
+    parts.forEach((body,i)=>tx.set(ref.collection('parts').doc(String(i)),{rev:header.rev,body}));
+  }
+  function headerOf(snapshot) {
+    if(snapshot.metadata?.fromCache || snapshot.metadata?.hasPendingWrites) throw Error('cache');
+    if(!snapshot.exists) return null;
+    const e=snapshot.data();
+    if(!Number.isSafeInteger(e.rev) || e.rev<1) throw Error('format');
+    if(e.format===2) {
+      if(![1,2].includes(e.count) || !/^[a-f0-9]{64}$/.test(e.hash)) throw Error('format');
+    } else if(e.format!==undefined || typeof e.body!=='string') throw Error('format');
+    return e;
+  }
+  async function cloudRead(snapshot) {
+    const e=headerOf(snapshot);
+    if(!e) return null;
+    let body=e.body;
+    if(e.format===2) {
+      const pieces=await Promise.all(Array.from({length:e.count},async (_,i)=>{
+        const snap=await snapshot.ref.collection('parts').doc(String(i)).get({source:'server'});
+        const part=snap.data();
+        if(snap.metadata.fromCache || snap.metadata.hasPendingWrites || part?.rev!==e.rev || typeof part.body!=='string') throw Error('parts');
+        return part.body;
+      }));
+      body=pieces.join('');
+      if(await digest(encoder.encode(body))!==e.hash) throw Error('parts');
+    }
+    return {...e,body,data:checked(JSON.parse(body))};
+  }
+  async function publish(service,ref,head,data,guard,split) {
     const body=json(data);
-    if(new TextEncoder().encode(body).length>900000) throw Error('size');
+    if(encoder.encode(body).length>limit(split)) throw Error('size');
     const rev=(head?.rev||0)+1;
     const day=todayKey();
+    const next=split?await encodeParts(body,rev,Date.now()):null;
+    const prior=split && head?await encodeParts(head.body,head.rev,head.at):next;
     return service.runTransaction(async tx=>{
-      const current=cloudRead(await tx.get(ref));
-      if(current?.rev!==head?.rev || current?.body!==head?.body) throw Error('changed');
-      const archive=ref.collection('history').doc(day);
-      const copy=await tx.get(archive);
-      guard();
-      const entry={rev,body,at:Date.now()};
-      if(!copy.exists) tx.set(archive,current?{rev:current.rev,body:current.body,at:current.at}:entry);
-      tx.set(ref,entry);
+      const current=headerOf(await tx.get(ref));
+      if(current?.rev!==head?.rev || current?.format!==head?.format ||
+        (split && head?.format===2 ? current.hash!==head.hash : current?.body!==head?.body)) throw Error('changed');
+      if(split) {
+        const pending=[];
+        for(const {id,bucket} of slots(day)) {
+          const dest=ref.collection('cycles').doc(id);
+          const saved=headerOf(await tx.get(dest));
+          if(saved && (!Number.isSafeInteger(saved.bucket) || saved.bucket>bucket || saved.day>day)) throw Error('clock');
+          if(!saved || saved.bucket<bucket) pending.push({dest,bucket});
+        }
+        guard();
+        for(const {dest,bucket} of pending) putParts(tx,dest,prior,{bucket,day});
+        putParts(tx,ref,next);
+      } else {
+        const archive=ref.collection('history').doc(day);
+        const copy=await tx.get(archive);
+        guard();
+        const entry={rev,body,at:Date.now()};
+        if(!copy.exists) tx.set(archive,current?{rev:current.rev,body:current.body,at:current.at}:entry);
+        tx.set(ref,entry);
+      }
       return rev;
     });
   }
-  async function sync(manual=false) {
+  async function sync(manual=false,upgrade=false) {
     if(!enabled()) return;
     if(running) { again=true; return; }
     if(!navigator.onLine) {mark('offline');return;}
@@ -316,7 +380,10 @@ const TaskareVault = (() => {
       mark('loading');
       const service=window.firebase.firestore();
       const ref=service.collection('taskareVaults').doc(uid);
-      const head=cloudRead(await ref.get({source:'server'}));
+      const head=await cloudRead(await ref.get({source:'server'}));
+      if(meta.split && head?.format!==2) throw Error('revision');
+      const split=upgrade || head?.format===2;
+      if(upgrade && (!manual || !head || !meta.rev)) throw Error('missing');
       guard();
       let remote=head?.data, rev=head?.rev||0;
       let old;
@@ -336,7 +403,7 @@ const TaskareVault = (() => {
       if(meta.rev && (rev<meta.rev || (base && rev===meta.rev && !same(base,remote)))) throw Error('revision');
       const initial=!base || !head;
       let merged=remote?plan(local,remote,base):{data:local,conflicts:[],removed:0};
-      const needsReview=initial || meta.confirmSync || merged.significant || merged.conflicts.length || meta.review;
+      const needsReview=(split && !meta.split) || initial || meta.confirmSync || merged.significant || merged.conflicts.length || meta.review;
       const changes=!same(local,merged.data);
       if(!manual && !needsReview && !changes && same(remote,merged.data) && rev===meta.rev) {
         mark('synced');
@@ -353,17 +420,17 @@ const TaskareVault = (() => {
         const choices=[['local',merged.conflicts.length?'結合して競合は端末を優先':'内容を確認して同期する']];
         if(merged.conflicts.length) choices.push(['cloud','結合して競合はクラウドを優先']);
         const source=head?'保護クラウド':old?'旧クラウド':'新規';
-        const description=`端末 ${fmt(db.updatedAt)} ／ ${source} ${fmt(head?.at||old?.updatedAt)}。家計簿もこのアカウントに保存します。${merged.conflicts.length?('競合 '+merged.conflicts.length+'件。優先する側を選びます。'):''}${merged.removed?('削除反映 '+merged.removed+'件。'):''}同期前の控えを端末に残します。`;
+        const description=(upgrade?'分割保存に切り替えます。先に全端末を更新し、ファイルを保存してください。旧版は同期できなくなり、通常保存には戻せません。':split?'分割保存で同期します。':'')+`端末 ${fmt(db.updatedAt)} ／ ${source} ${fmt(head?.at||old?.updatedAt)}。家計簿もこのアカウントに保存します。${merged.conflicts.length?('競合 '+merged.conflicts.length+'件。優先する側を選びます。'):''}${merged.removed?('削除反映 '+merged.removed+'件。'):''}同期前の控えを端末に残します。`;
         const choice=await dialog('同期する内容を確認',description,choices,[['端末',local],...(remote?[[source,remote]]:[]),['結合後',merged.data]]);
         if(!choice) return;
         guard();
         if(choice==='cloud') merged=plan(local,remote,base,'cloud');
       }
-      const firstCopy=initial || changes || send || needsReview;
+      const firstCopy=upgrade || initial || changes || send || needsReview;
       const copied=firstCopy?await checkpoint('同期前'):meta.copied;
       guard();
-      if(!head || !same(remote,merged.data)) {
-        rev=await publish(service,ref,head,merged.data,guard);
+      if((upgrade && head.format!==2) || !head || !same(remote,merged.data)) {
+        rev=await publish(service,ref,head,merged.data,guard,split);
       }
       guard();
       if(meta.rev!==rev || initial) await record(baseKey(uid,rev),merged.data);
@@ -371,7 +438,7 @@ const TaskareVault = (() => {
       const next=combined(merged.data);
       next.settings.lastSyncAt=Date.now();
       next.settings.syncEnabled=true;
-      if(!store(next,merged.data.ledger,{owner:uid,rev,copied})) return;
+      if(!store(next,merged.data.ledger,{owner:uid,rev,copied,split})) return;
       db=next;
       if(!same(local.ledger,ledger)) TaskareLedger.reset();
       if(!same(local.sharedJoined,merged.data.sharedJoined) && merged.data.sharedJoined.length) shListenAll();
@@ -420,7 +487,7 @@ const TaskareVault = (() => {
       const nextDb=choice==='merge'?{...next,...select(keep,[...SYNC_KEYS_ARR,...SYNC_KEYS_OBJ]),settings:{...next.settings,...keep.settings}}:next;
       if(choice==='merge') for(const k of ['tasks','events']) nextDb[k].push(...db[k].filter(x=>isSharedCal(x.calendarId)));
       if(fbUser || db.settings.syncUser) nextDb.settings.syncUser={email:fbUser?.email||db.settings.syncUser?.email||''};
-      const info={owner:meta.owner||fbUser?.uid||null,copied,review:true,rev:meta.rev};
+      const info={owner:meta.owner||fbUser?.uid||null,copied,split:!!meta.split,review:true,rev:meta.rev};
       if(!store(nextDb,choice==='merge'?keep.ledger:book,info)) return;
       shUnlistenAll();
       location.reload();
@@ -432,15 +499,23 @@ const TaskareVault = (() => {
     const token=epoch;
     try {
       if(!fbUser || !navigator.onLine || meta.owner!==fbUser.uid) return flashToast('同期したアカウントで接続してください');
-      const ref=window.firebase.firestore().collection('taskareVaults').doc(fbUser.uid).collection('history');
+      const root=window.firebase.firestore().collection('taskareVaults').doc(fbUser.uid);
+      const ref=root.collection('history');
+      const cycles=meta.split?(await root.collection('cycles').get({source:'server'})).docs:[];
+      if(token!==epoch) return;
+      const dates=[...new Set(cycles.map(s=>s.data().day))].sort().reverse();
       const input=document.createElement('input');
       input.type='date';
-      input.value=todayKey();
+      input.value=dates[0]||todayKey();
       input.setAttribute('aria-label','保存日');
-      const answer=dialog('クラウドの控え','その日に最初に書き込む直前の記録です。新規作成日は最初の記録です。書き込みのない日は控えがありません。',[['open','この日の控えを確認']]);
+      const actions=[['open','この日の控えを確認']];
+      if(dates.length) actions.push(['legacy','切り替え前の控えを確認']);
+      const answer=dialog('クラウドの控え','その日に最初に書き込む直前の記録です。新規作成日は最初の記録です。書き込みのない日は控えがありません。'+(dates.length?' 分割保存の控え　'+dates.join('、')+'。以前の控えも日付指定で確認できます。':''),actions);
       $('#vault-dialog p').after(input);
-      if(!await answer || !input.value || token!==epoch) return;
-      const copy=cloudRead(await ref.doc(input.value).get({source:'server'}));
+      const choice=await answer;
+      if(!choice || !input.value || token!==epoch) return;
+      const selected=choice==='open' && cycles.find(s=>s.data().day===input.value);
+      const copy=await cloudRead(selected || await ref.doc(input.value).get({source:'server'}));
       if(token!==epoch) return;
       if(!copy) return flashToast('この日の控えはありません');
       await restore({taskareRestore:124,savedAt:new Date(copy.at).toISOString(),
@@ -481,7 +556,29 @@ const TaskareVault = (() => {
     return {synced:'同期済み',error:'同期失敗　'+syncErrCode,offline:'オフライン・未同期',pending:'端末保存済み・未同期',
       loading:'確認中…',review:'同期前の確認が必要です',off:'接続待ち'}[syncStatus];
   }
+  function capacity(wrap) {
+    if(blocked) return;
+    const bytes=encoder.encode(json(pack())).length;
+    const max=limit(meta.split), pct=bytes*100/max;
+    const level=[95,85,70].find(n=>pct>=n)||0;
+    const box=el('div','vault-capacity');
+    box.dataset.level=String(level);
+    const bar=document.createElement('progress');
+    bar.max=max;
+    bar.value=bytes;
+    bar.setAttribute('aria-label','同期データの使用率');
+    box.append(el('strong','',`${meta.split?'分割保存':'通常保存'}　${Math.floor(pct*10)/10}%`),bar,
+      el('p','hint',`${bytes.toLocaleString('ja-JP')} / ${max.toLocaleString('ja-JP')} バイト。端末の同期対象量です。Firebase全体の使用率とは異なります。`));
+    if(level) {
+      const msg=bytes>max?'上限超過。新しい変更は同期できません。':level===95?'残りわずかです。今すぐバックアップを書き出してください。':level===85?'上限が近づいています。バックアップを書き出してください。':'同期容量の70%に達しました。';
+      const warning=el('p','',msg+(meta.split?'':' 分割保存への切り替えを検討してください。'));
+      warning.setAttribute('role','status');
+      box.append(warning);
+    }
+    wrap.append(box);
+  }
   function panel(wrap) {
+    capacity(wrap);
     wrap.append(el('p','hint',`最終同期　${fmt(db.settings.lastSyncAt)}　控え　${fmt(meta.copied)}${historyError?'　日次保存失敗':''}`));
     const button=el('button','cta ghost','端末とクラウドを比較・同期');
     button.type='button';
@@ -493,6 +590,13 @@ const TaskareVault = (() => {
     };
     wrap.append(button,el('p','hint','この端末とクラウドの件数を比べます。初めて使う端末では「結合後」を確認してから同期してください。'));
     if(meta.owner && meta.owner===fbUser.uid) {
+      if(!meta.split && meta.rev && enabled()) {
+        const upgrade=el('button','cta ghost','分割保存に切り替える');
+        upgrade.type='button';
+        upgrade.onclick=()=>running?flashToast('同期後にもう一度お試しください'):sync(true,true);
+        wrap.append(upgrade,el('p','hint','全端末と保存ルールの更新後に使えます。比較して確定するまで変更されません。'));
+      }
+      if(meta.split) wrap.append(el('p','hint','更新前の控えを日次7・週次4・月次12枠で管理します。以前の控えも残ります。'));
       const historyButton=el('button','cta ghost','クラウドの控えを確認');
       historyButton.type='button';
       historyButton.onclick=cloudHistory;

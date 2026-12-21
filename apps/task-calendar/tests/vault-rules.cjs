@@ -112,6 +112,88 @@ const { chromium } = require('playwright');
       return [syncStatus,db.tasks[0].id];
     }),['synced','one']);
     await host.waitForFunction(()=>db.notes['2026-01-02']==='desktop' && db.tasks[0]?.id==='one');
+    const upgrade=await host.evaluate(async()=>{
+      const ref=firebase.firestore().collection('taskareVaults').doc(fbUser.uid);
+      const levels=[];
+      for(const n of [10,640000,770000,860000]) {
+        db.notes['2026-01-03']='x'.repeat(n);
+        renderSyncCard();
+        levels.push(document.querySelector('.vault-capacity').dataset.level);
+      }
+      db.notes['2026-01-03']='星🌸'.repeat(140000);
+      persistLocal();
+      const show=HTMLDialogElement.prototype.showModal;
+      HTMLDialogElement.prototype.showModal=function(){
+        show.call(this);
+        this.querySelector('[data-choice=local]').click();
+      };
+      try { await TaskareVault.sync(true,true); } finally { HTMLDialogElement.prototype.showModal=show; }
+      const header=(await ref.get()).data();
+      return [levels,syncStatus,syncErrCode,header.format,header.count,(await ref.collection('cycles').get()).size];
+    });
+    assert.deepEqual(upgrade,[['0','70','85','95'],'synced','',2,2,3]);
+    await second.waitForFunction(()=>syncStatus==='review');
+    assert.equal(await second.evaluate(()=>db.notes['2026-01-03']),undefined);
+    await second.evaluate(()=>{
+      document.querySelector('#sync-body button').click();
+    });
+    await second.locator('[data-choice=local]').click();
+    await second.waitForFunction(()=>syncStatus==='synced');
+    assert.ok(await second.evaluate(()=>db.notes['2026-01-03']==='星🌸'.repeat(140000) && db.tasks[0].id==='one'));
+    await second.evaluate(()=>{TaskareVault.stop();renderSyncCard();});
+    for(const action of ['open','legacy']) {
+      await second.evaluate(()=>Array.from(document.querySelectorAll('#sync-body button')).find(b=>b.textContent==='クラウドの控えを確認').click());
+      await second.locator('[data-choice='+action+']').click();
+      await second.locator('[data-choice=merge]').waitFor();
+      await second.keyboard.press('Escape');
+      assert.ok(await second.evaluate(()=>db.notes['2026-01-03']==='星🌸'.repeat(140000)));
+    }
+    await second.evaluate(()=>{db.settings.syncEnabled=false;});
+    assert.deepEqual(await host.evaluate(async()=>{
+      const ref=firebase.firestore().collection('taskareVaults').doc(fbUser.uid);
+      const head=(await ref.get()).data();
+      const part=ref.collection('parts').doc('0');
+      const attempts=[ref.set({rev:head.rev+1,body:'{}',at:1}),part.set({rev:head.rev,body:'x'}),part.delete()];
+      return Promise.all(attempts.map(p=>p.then(()=>true,e=>e.code)));
+    }),Array(3).fill(deny));
+    assert.deepEqual(await host.evaluate(async()=>{
+      const ref=firebase.firestore().collection('taskareVaults').doc(fbUser.uid);
+      TaskareVault.stop();
+      const before=(await ref.get()).data().rev;
+      db.notes['2026-01-04']='a'.repeat(800000);
+      persistLocal();
+      await TaskareVault.sync();
+      const stopped=syncStatus==='error' && (await ref.get()).data().rev===before;
+      delete db.notes['2026-01-04'];
+      const first=todayKey();
+      const counts=[];
+      for(const n of [0,1,7,28,365,371]) {
+        const day=new Date(Date.parse(first)+n*86400000).toISOString().slice(0,10);
+        TaskareVault.stop();
+        todayKey=()=>day;
+        db.notes['2026-01-05']=String(n);
+        persistLocal();
+        await TaskareVault.sync();
+        if(syncStatus!=='synced') throw Error(n+' '+syncStatus+' '+syncErrCode);
+        const docs=(await ref.collection('cycles').get()).docs;
+        counts.push(docs.length);
+        if(n===0 && docs.some(d=>d.data().rev!==before-1)) throw Error('same day overwrite');
+      }
+      const latest=(await ref.collection('cycles').get()).docs.find(d=>d.data().day===todayKey());
+      const parts=await Promise.all(['0','1'].map(i=>latest.ref.collection('parts').doc(i).get()));
+      const archived=JSON.parse(parts.map(p=>p.data().body).join(''));
+      return [stopped,counts[0],counts[1]>=4,counts.every(c=>c<=23),archived.notes['2026-01-05'],(await ref.collection('history').doc(first).get()).data().rev];
+    }),[true,3,true,true,'365',1]);
+    assert.deepEqual(await host.evaluate(async()=>{
+      const ref=firebase.firestore().collection('taskareVaults').doc(fbUser.uid);
+      const head=(await ref.get()).data();
+      const batch=firebase.firestore().batch();
+      batch.set(ref,{...head,rev:head.rev+1});
+      for(const id of ['0','1']) batch.set(ref.collection('parts').doc(id),{rev:head.rev+1,body:'x'});
+      await batch.commit();
+      await TaskareVault.sync();
+      return [syncStatus,syncErrCode.includes('分割データ'),db.tasks[0].id,db.notes['2026-01-05']];
+    }),['error',true,'one','371']);
     assert.deepEqual(errors,[]);
     console.log('PASS emulator: owner sync across contexts, unauthenticated/cross-owner denial, immutable archive, stale revision');
   } finally {

@@ -53,7 +53,44 @@ service cloud.firestore {
       }
       allow get: if ownVault();
       allow create: if ownVault() && validEntry() && request.resource.data.rev == 1;
-      allow update: if ownVault() && validEntry() && request.resource.data.rev == resource.data.rev + 1;
+      function splitEntry() {
+        let e = request.resource.data;
+        return e.format == 2 && e.rev is int && e.rev > 0 && e.at is int
+          && e.count in [1,2] && e.hash.matches('[0-9a-f]{64}');
+      }
+      function validPart(parent, i) {
+        let p = getAfter(parent).data;
+        let e = request.resource.data;
+        return i in ['0','1'] && p.format == 2 && p.rev == e.rev
+          && (!exists(parent) || get(parent).data.rev < p.rev)
+          && e.keys().hasOnly(['rev','body']) && e.body is string
+          && e.body.size() > 0 && e.body.size() <= 850000;
+      }
+      allow update: if ownVault() && request.resource.data.rev == resource.data.rev + 1
+        && ((resource.data.get('format',1) == 1 && validEntry())
+          || (request.resource.data.keys().hasOnly(['format','rev','at','count','hash']) && splitEntry()));
+      match /parts/{i} {
+        allow get: if ownVault();
+        allow create, update: if ownVault() && validPart(/databases/$(database)/documents/taskareVaults/$(uid),i);
+      }
+      match /cycles/{slot} {
+        function validCycle() {
+          let root = /databases/$(database)/documents/taskareVaults/$(uid);
+          let e = request.resource.data;
+          return slot.matches('d[0-6]|w[0-3]|m([0-9]|1[01])')
+            && e.keys().hasOnly(['format','rev','at','count','hash','day','bucket'])
+            && splitEntry() && e.bucket is int && e.day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+            && e.rev == get(root).data.rev && getAfter(root).data.rev == e.rev + 1
+            && getAfter(root).data.format == 2;
+        }
+        allow get, list: if ownVault();
+        allow create: if ownVault() && validCycle();
+        allow update: if ownVault() && validCycle() && request.resource.data.bucket > resource.data.bucket;
+        match /parts/{i} {
+          allow get: if ownVault();
+          allow create, update: if ownVault() && validPart(/databases/$(database)/documents/taskareVaults/$(uid)/cycles/$(slot),i);
+        }
+      }
       match /history/{day} {
         allow get: if ownVault();
         allow create: if ownVault() && validEntry() && day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}');
@@ -130,3 +167,8 @@ service cloud.firestore {
 1. ログインは**Googleのみ**（Apple/匿名は後回し）
 2. **Phase A→Bの2段階**で進める
 3. 共有権限は**オーナーがメンバーごとに「編集可（既定）／閲覧専用／非表示」を選べる**（§3 Phase Bに反映）
+
+## v127　同期容量と分割保存
+
+設定には端末の同期対象JSONのUTF-8量を表示する。通常90万バイト、分割時165万バイトに対し70・85・95%で注意を強める。プロジェクト全体の課金量とは別。
+本人が比較画面で承認した後に分割方式へ切り替える。先に全端末を更新し、上記ルールを適用する。既存の端末控えと history は保持。分割後は書き込みのあった日・月曜始まりの週・月の最初の更新前を各7・4・12枠に保管する。空白期間の補完はしない。

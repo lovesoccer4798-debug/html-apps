@@ -15,3 +15,10 @@
 #vault-dialog :is(th,td):first-child { text-align: left; }
 #vault-dialog .cta { width: 100%; margin-top: 8px; white-space: normal; }
 #sync-body .sync-state { white-space: normal; overflow-wrap: anywhere; }
+
+.vault-capacity { margin: 12px 0; font-size: 14px; line-height: 1.55; }
+.vault-capacity progress { width: 100%; display: block; height: 10px; margin: 5px 0; accent-color: var(--tc-accent); }
+.vault-capacity[data-level="70"] progress { accent-color: #c39021; }
+.vault-capacity[data-level="85"] progress { accent-color: #d46a24; }
+.vault-capacity[data-level="95"] progress { accent-color: #cd4252; }
+.vault-capacity [role=status] { border-inline-start: 3px solid currentColor; padding-inline-start: 8px; }
