@@ -53,9 +53,16 @@ const { chromium } = require('playwright');
       db.settings.syncEnabled=true;
       db.settings.syncUser={email:'test@example.invalid'};
       if(seed) db.tasks=[{id:'one',title:'test'}];
+      else db.updatedAt=Date.now()+86400000;
       persistLocal();
       await TaskareVault.sync();
       const before=syncStatus;
+      if(!seed) {
+        const ref=firebase.firestore().collection('taskareVaults').doc(fbUser.uid);
+        const head=(await ref.get({source:'server'})).data();
+        if(head.rev!==1 || JSON.parse(head.body).tasks.length!==1 || db.tasks.length!==0 || db.updatedAt<=head.at)
+          throw Error('Unexpected initial write or automatic replacement');
+      }
       const show=HTMLDialogElement.prototype.showModal;
       HTMLDialogElement.prototype.showModal=function(){
         show.call(this);
@@ -66,6 +73,16 @@ const { chromium } = require('playwright');
     },seed);
     assert.deepEqual(await start(host,true),['review','synced',1,'']);
     assert.deepEqual(await start(second,false),['review','synced',1,'']);
+    assert.deepEqual(await second.evaluate(async()=>{
+      const head=(await firebase.firestore().collection('taskareVaults').doc(fbUser.uid).get({source:'server'})).data();
+      renderSyncCard();
+      const hints=document.querySelector('#sync-body').textContent;
+      const found=['端末とクラウドを比較・同期','クラウドの控えを確認'].map(q=>{
+        renderHelp(q);
+        return [...document.querySelectorAll('#help-list .help-q-t')].some(t=>t.textContent.includes(q));
+      });
+      return [head.rev,db.tasks[0].id,hints.includes('結合後'),hints.includes('保存日'),...found];
+    }),[1,'one',true,true,true,true]);
     const check=p=>p.evaluate(async()=>{
       const ref=firebase.firestore().collection('taskareVaults').doc('test-owner');
       const archive=ref.collection('history').doc(todayKey());
@@ -87,6 +104,14 @@ const { chromium } = require('playwright');
       const ref=firebase.firestore().collection('taskareVaults').doc(fbUser.uid);
       return (await ref.collection('history').doc(todayKey()).get()).data().rev;
     }),1);
+    assert.deepEqual(await second.evaluate(async()=>{
+      db.updatedAt=Date.now()+172800000;
+      db.notes['2026-01-02']='desktop';
+      persistLocal();
+      await TaskareVault.sync();
+      return [syncStatus,db.tasks[0].id];
+    }),['synced','one']);
+    await host.waitForFunction(()=>db.notes['2026-01-02']==='desktop' && db.tasks[0]?.id==='one');
     assert.deepEqual(errors,[]);
     console.log('PASS emulator: owner sync across contexts, unauthenticated/cross-owner denial, immutable archive, stale revision');
   } finally {
