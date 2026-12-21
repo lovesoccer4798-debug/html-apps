@@ -491,12 +491,12 @@ const TaskareVault = (() => {
       if(db.settings.syncEnabled===false) return flashToast('先に記録の同期をオンにしてください');
       await sync(true);
     };
-    wrap.append(button);
+    wrap.append(button,el('p','hint','この端末とクラウドの件数を比べます。初めて使う端末では「結合後」を確認してから同期してください。'));
     if(meta.owner && meta.owner===fbUser.uid) {
       const historyButton=el('button','cta ghost','クラウドの控えを確認');
       historyButton.type='button';
       historyButton.onclick=cloudHistory;
-      wrap.append(historyButton);
+      wrap.append(historyButton,el('p','hint','過去の記録を戻したいときに、保存日を選んで件数を確認できます。日付を選ぶだけでは復元されません。'));
     }
   }
   return {load,store,boot,schedule,sync,enabled,stop,backup,restore,describe,panel,pack,plan,
