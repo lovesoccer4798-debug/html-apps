@@ -1,0 +1,17 @@
+#vault-alert {
+  position: fixed; z-index: 900; top: env(safe-area-inset-top); left: 0; right: 0; margin: auto;
+  max-width: 600px; padding: 12px; color: #fff; background: #8d3128; font-size: 14px;
+}
+#vault-dialog {
+  color: var(--tc-ink); background: var(--tc-surface); margin: auto;
+  width: min(94vw, 470px); max-height: 88dvh; overflow: auto;
+  border-radius: var(--tc-r-card); padding: 18px; border: 1px solid var(--tc-line);
+}
+#vault-dialog::backdrop { background: var(--tc-scrim); }
+#vault-dialog p { color: var(--tc-ink2); font-size: 13px; line-height: 1.6; }
+#vault-dialog h2 { font-size: 18px; margin-bottom: 8px; }
+#vault-dialog table { width: 100%; font-size: 13px; border-collapse: collapse; margin: 10px 0; }
+#vault-dialog :is(th,td) { text-align: right; padding: 4px 2px; border-bottom: 1px solid var(--tc-line); }
+#vault-dialog :is(th,td):first-child { text-align: left; }
+#vault-dialog .cta { width: 100%; margin-top: 8px; white-space: normal; }
+#sync-body .sync-state { white-space: normal; overflow-wrap: anywhere; }

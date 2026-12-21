@@ -17,7 +17,7 @@ const path = require('node:path');
       await click('[data-nav=ledger]');
     };
     const tab=id=>click('[data-ledger='+id+']');
-    const book=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('taskare-ledger-v1')));
+    const book=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nest.task-calendar.v3'))?.ledger??null);
     const shot=async id=>{
       await page.evaluate(()=>{scrollTo(0,0);hideToast();});
       await page.screenshot({path:'/tmp/taskare-v123/'+id+'.png',animations:'disabled'});
@@ -134,14 +134,14 @@ const path = require('node:path');
     await click('.lb-primary');
     assert.match(await page.textContent('#ledger-alert'),/空き容量/);
     assert.equal(await page.inputValue('[name=amount]'),'260');
-    await page.evaluate(()=>{Storage.prototype.setItem=window.realSet;localStorage.setItem('taskare-ledger-v1','bad');});
+    await page.evaluate(()=>{Storage.prototype.setItem=window.realSet;localStorage.setItem('nest.task-calendar.v3','bad');});
     await click('.lb-primary');
-    assert.match(await page.textContent('#ledger-alert'),/別の画面/);
+    assert.match(await page.textContent('#ledger-alert'),/別タブ|別の画面/);
     await page.reload();
     await page.locator('#tc-splash').waitFor({state:'hidden'});
     await page.evaluate(()=>setScreen('ledger'));
     assert.match(await page.textContent('#ledger-body'),/読み込めません/);
-    assert.equal(await page.evaluate(()=>localStorage.getItem('taskare-ledger-v1')),'bad');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('nest.task-calendar.v3')),'bad');
     assert.deepEqual(errors,[]);
     console.log('PASS ledger input, categories, month totals, reports, budgets, edit/delete, persistence, nav, isolation, storage failures');
   } finally { await browser.close(); }

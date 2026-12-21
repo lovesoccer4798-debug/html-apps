@@ -1,0 +1,506 @@
+'use strict';
+
+// v3 keeps the calendar and ledger atomic. Legacy clients cannot write this key.
+const TaskareVault = (() => {
+  const KEY = 'nest.task-calendar.v3';
+  const SETTINGS = ('theme accent font monthStyle fontSize sleepMode zoomLock styleVariant monthEdge monthHideRoutines invertEvents monthChipCenter startView timerStyle notePrivDefault appIcon userName senderName peopleGroups hidden edgeCals edgePeople dayLogName cardMaterial designFavorites favPresets navIcons navStyle palette paletteRotation schedTemplate stickyHeader tintTimed toggleAnimal bookingTemplate bookingInvitationTemplate').split(' ');
+  const json = JSON.stringify;
+  const clone = value => JSON.parse(json(value));
+  const same = (a,b) => json(a) === json(b);
+  const object = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  const select = (src,keys) => Object.fromEntries(keys.filter(k=>Object.hasOwn(src,k)).map(k=>[k,src[k]]));
+  let raw = null, ledger = null, meta = {}, blocked = false, legacyLedger;
+  let historyDB, dailyKey, historyError = false, running = false, epoch = 0, unsubscribe, pending;
+  let again = false, restoring = false;
+  const stale = () => blocked || localStorage.getItem(KEY)!==raw;
+  function validate(data, strict=false) {
+    if (!object(data) || !Array.isArray(data.tasks) || !object(data.settings)) throw Error('format');
+    const shape = defaultDb();
+    for (const [k,v] of Object.entries({...shape,originNotes:[]})) {
+      if (!(k in data) && !strict) continue;
+      if (Array.isArray(v) && !Array.isArray(data[k])) throw Error('array');
+      if (object(v) && !object(data[k])) throw Error('object');
+    }
+    for (const x of [...data.tasks,...(data.events||[])]) {
+      if (!x?.id || typeof x.title!=='string') throw Error('item');
+    }
+    return data;
+  }
+  function load() {
+    try {
+      raw=localStorage.getItem(KEY);
+      if(raw!==null) {
+        const state=JSON.parse(raw);
+        if(state.schema!==3 || !object(state.meta)) throw Error('schema');
+        meta=state.meta;
+        ledger=state.ledger;
+        if(ledger!==null && !TaskareLedger.valid(ledger)) throw Error('ledger');
+        return validate(state.db,true);
+      }
+      legacyLedger=localStorage.getItem('taskare-ledger-v1');
+      if(legacyLedger!==null) {
+        ledger=JSON.parse(legacyLedger);
+        if(!TaskareLedger.valid(ledger)) throw Error('ledger');
+      }
+      const previous=localStorage.getItem(STORAGE_V2);
+      if(previous!==null) return validate(JSON.parse(previous));
+      const first=localStorage.getItem(STORAGE_V1);
+      if(first!==null) {
+        const tasks=JSON.parse(first).tasks;
+        if(!Array.isArray(tasks)) throw Error('legacy');
+        return {tasks:tasks.map(t=>({time:null,...t}))};
+      }
+    } catch {
+      blocked=true;
+    }
+    return null;
+  }
+  function alertStorage() {
+    const bar=$('#vault-alert');
+    bar.hidden=false;
+    bar.textContent='端末の保存内容を確認できません。上書きと同期を停止しました。別タブの変更や空き容量を確認し、画面を閉じる前に未保存の内容を控えてください。';
+  }
+  function store(next,book=ledger,info=meta) {
+    try {
+      if(stale() || (raw===null && localStorage.getItem('taskare-ledger-v1')!==legacyLedger)) throw Error('stale');
+      const updated=json({schema:3,db:next,ledger:book,meta:info});
+      localStorage.setItem(KEY,updated);
+      raw=updated;
+      ledger=book;
+      meta=info;
+      daily();
+      return true;
+    } catch {
+      blocked=true;
+      stop();
+      alertStorage();
+      return false;
+    }
+  }
+  function writeLedger(next,prior) {
+    if(blocked || json(ledger)!==prior) return false;
+    const saved=store({...db,updatedAt:Date.now()},next);
+    if(saved) {
+      db.updatedAt=JSON.parse(raw).db.updatedAt;
+      scheduleCloudPush();
+    }
+    return saved;
+  }
+  function history() {
+    if(!historyDB) historyDB=new Promise((resolve,reject)=>{
+      const request=indexedDB.open('taskare-vault-history',1);
+      request.onupgradeneeded=()=>request.result.createObjectStore('copies');
+      request.onsuccess=()=>resolve(request.result);
+      request.onerror=request.onblocked=()=>reject(Error('history'));
+    });
+    return historyDB;
+  }
+  async function record(key,value) {
+    const h=await history();
+    return new Promise((resolve,reject)=>{
+      const tx=h.transaction('copies',value===undefined?'readonly':'readwrite');
+      const s=tx.objectStore('copies');
+      const req=key===null?s.getAllKeys():s.get(key);
+      req.onsuccess=()=>{
+        if(value!==undefined && req.result===undefined) s.add(value,key);
+        else if(value!==undefined && !same(value,req.result) && !key.startsWith('day:')) tx.abort();
+      };
+      tx.oncomplete=()=>resolve(req.result);
+      tx.onerror=tx.onabort=()=>reject(Error('history'));
+    });
+  }
+  function backup(current=db,book=ledger) {
+    const clean=clone(current);
+    clean.settings={...select(clean.settings,SETTINGS),syncEnabled:false,timerNotify:false,gcalAutoPush:false};
+    clean.running=null;
+    return {taskareRestore:124,savedAt:new Date().toISOString(),payload:{db:clean,ledger:book}};
+  }
+  function daily() {
+    const key='day:'+todayKey()+':'+(meta.owner||'local');
+    if(key===dailyKey || blocked) return;
+    dailyKey=key;
+    record(key,backup(JSON.parse(raw).db)).catch(()=>{historyError=true;dailyKey=null;});
+  }
+  async function checkpoint(reason) {
+    const stamp=Date.now();
+    const key='copy:'+stamp+':'+(meta.owner||'local')+':'+reason+':'+newId('v');
+    await record(key,backup());
+    return stamp;
+  }
+  const idOf = item => typeof item==='string'?item:item?.id;
+  function keyed(items) {
+    const map=new Map();
+    for(const item of items||[]) {
+      const key=idOf(item);
+      if(!key || map.has(key)) throw Error('duplicate');
+      map.set(key,item);
+    }
+    return map;
+  }
+  function pack(source=db,book=ledger) {
+    const data=select(source,[...SYNC_KEYS_ARR,...SYNC_KEYS_OBJ]);
+    for(const k of ['events','tasks']) data[k]=data[k].filter(x=>!isSharedCal(x.calendarId));
+    data.settings=select(source.settings,SETTINGS);
+    data.ledger=book;
+    return clone(data);
+  }
+  function checked(x) {
+    if(!object(x) || !object(x.settings)) throw Error('shape');
+    for(const k of SYNC_KEYS_ARR) {
+      if(!Array.isArray(x[k])) throw Error('array');
+      keyed(x[k]);
+    }
+    for(const k of SYNC_KEYS_OBJ) if(!object(x[k])) throw Error('map');
+    if(x.ledger!==null && !TaskareLedger.valid(x.ledger)) throw Error('ledger');
+    validate(x);
+    return pack(x,x.ledger);
+  }
+  function stats(x) {
+    return Object.fromEntries(Object.entries({
+      '予定':x.events,'タスク':x.tasks,'日記':x.dayLogs,'ひとこと':x.notes,'睡眠':x.sleep,
+      'プロフィール':x.peopleProfiles,'ルーティン':x.routines,'原点ノート':x.originNotes,
+      '記念日':x.anniversaries,'目標':x.goals,'家計簿':x.ledger?.entries,'月別予算':x.ledger?.budgets
+    }).map(([k,v])=>[k,Object.keys(v||{}).length]));
+  }
+  // Unrelated additions always survive. Only a common base can establish a deletion.
+  function plan(local,cloud,base,prefer='local') {
+    const conflicts=[];
+    let removed=0, significant=false;
+    function choose(a,b,c,path) {
+      if(same(a,b)) return a;
+      if(base && same(a,c)) return b;
+      if(base && same(b,c)) return a;
+      if(!base && (a===undefined || b===undefined)) return a===undefined?b:a;
+      conflicts.push(path);
+      return prefer==='cloud'?b:a;
+    }
+    function rows(a,b,c,path) {
+      const items=new Map();
+      let lost=0;
+      for(const key of new Set([...b.keys(),...a.keys(),...c.keys()])) {
+        const v=choose(a.get(key),b.get(key),c.get(key),path);
+        if(v!==undefined) items.set(key,v);
+        else if(a.has(key)||b.has(key)) lost++;
+      }
+      removed+=lost;
+      if(lost && (lost>=5 || lost*3>=Math.max(a.size,b.size))) significant=true;
+      return items;
+    }
+    const arr=(a,b,c,k)=>Array.from(rows(keyed(a),keyed(b),keyed(c),k).values());
+    const map=v=>new Map(Object.entries(v||{}));
+    const obj=(a,b,c,k)=>Object.fromEntries(rows(map(a),map(b),map(c),k));
+    const result={};
+    for(const k of SYNC_KEYS_ARR) result[k]=arr(local[k],cloud[k],base?.[k],k);
+    for(const k of [...SYNC_KEYS_OBJ,'settings']) result[k]=obj(local[k],cloud[k],base?.[k],k);
+    const a=local.ledger,b=cloud.ledger,c=base?.ledger;
+    result.ledger=(!a||!b)?a||b:{
+      entries:arr(a.entries,b.entries,c?.entries,'明細'),
+      categories:arr(a.categories,b.categories,c?.categories,'カテゴリ'),
+      budgets:obj(a.budgets,b.budgets,c?.budgets,'予算')
+    };
+    return {data:checked(result),conflicts,removed,significant};
+  }
+  function combined(data) {
+    const result={...db,...select(data,[...SYNC_KEYS_ARR,...SYNC_KEYS_OBJ]),settings:{...db.settings,...data.settings}};
+    for(const k of ['events','tasks']) result[k]=data[k].concat(db[k].filter(x=>isSharedCal(x.calendarId)));
+    return result;
+  }
+  const fmt = t => t ? new Date(t).toLocaleString('ja-JP') : '未記録';
+  function dialog(title,desc,actions,columns=[]) {
+    const sheet=$('#vault-dialog');
+    if(sheet.open) return Promise.resolve(null);
+    sheet.replaceChildren(el('h2','',title),el('p','',desc));
+    if(columns.length) {
+      const table=el('table');
+      const header=el('tr');
+      header.append(el('th','','項目'),...columns.map(c=>el('th','',c[0])));
+      table.append(header);
+      const counts=columns.map(c=>stats(c[1]));
+      for(const k of Object.keys(counts[0])) {
+        const tr=el('tr');
+        tr.append(el('td','',k),...counts.map(x=>el('td','',String(x[k]))));
+        table.append(tr);
+      }
+      sheet.append(table);
+    }
+    return new Promise(resolve=>{
+      sheet.returnValue='';
+      for(const [key,label] of [...actions,['','キャンセル']]) {
+        const b=el('button','cta'+(key?'':' ghost'),label);
+        b.type='button';
+        b.dataset.choice=key;
+        b.onclick=()=>sheet.close(key);
+        sheet.append(b);
+      }
+      sheet.onclose=()=>resolve(sheet.returnValue||null);
+      sheet.showModal();
+      sheet.scrollTop=0;
+    });
+  }
+  function refresh() {
+    applyTheme(); applyFont(); applySize(); applyStyle(); applyPalette(); applyZoomLock(); applyStickyHeader();
+    renderAll();
+  }
+  function stop() {
+    epoch++;
+    clearTimeout(fbPushTimer);
+    unsubscribe?.(); unsubscribe=null;
+    again=false; pending=null;
+  }
+  function errorText(e) {
+    if(/permission|denied/i.test(e?.code||'')) return '保護用の保存先にアクセスできません。設定を確認してください。';
+    if(e.message==='size') return '同期容量の上限です。ファイルを書き出してください。';
+    if(e.message==='changed') return '同期中に変更がありました。再比較してください。';
+    if(e.message==='revision' || e.message==='missing') return 'クラウドの世代が一致しません。同期を停止しました。';
+    if(e.message==='owner') return '別アカウントの記録です。同期を停止しました。';
+    if(e.message==='history') return '保護用コピーを保存できません。端末の空き容量を確認してください。';
+    return '同期できませんでした。接続と保存状態を確認してください。';
+  }
+  function mark(status,message='') {
+    syncErrCode=message;
+    setSyncStatus(status);
+  }
+  function enabled() {
+    return !blocked && !restoring && fbUser && fbReady && db.settings.syncEnabled!==false
+      && (!meta.owner || meta.owner===fbUser.uid);
+  }
+  function observe(ref) {
+    if(unsubscribe || !ref.onSnapshot) return;
+    unsubscribe=ref.onSnapshot(snap=>{
+      if(!enabled() || snap.metadata?.fromCache || snap.metadata?.hasPendingWrites) return;
+      if((snap.data()?.rev||0)!==meta.rev) schedule(300);
+    },()=>{unsubscribe=null;mark('error','他の端末の変更を確認できません。');});
+  }
+  function schedule(ms=2500) {
+    if(!enabled()) return;
+    clearTimeout(fbPushTimer);
+    mark('pending');
+    fbPushTimer=setTimeout(()=>sync(),ms);
+  }
+  function baseKey(uid,rev) { return 'base:'+uid+':'+rev; }
+  function cloudRead(snapshot) {
+    if(snapshot.metadata?.fromCache) throw Error('cache');
+    if(!snapshot.exists) return null;
+    const entry=snapshot.data();
+    if(!Number.isSafeInteger(entry.rev) || entry.rev<1 || typeof entry.body!=='string') throw Error('format');
+    return {rev:entry.rev,at:entry.at,body:entry.body,data:checked(JSON.parse(entry.body))};
+  }
+  async function publish(service,ref,head,data,guard) {
+    const body=json(data);
+    if(new TextEncoder().encode(body).length>900000) throw Error('size');
+    const rev=(head?.rev||0)+1;
+    const day=todayKey();
+    return service.runTransaction(async tx=>{
+      const current=cloudRead(await tx.get(ref));
+      if(current?.rev!==head?.rev || current?.body!==head?.body) throw Error('changed');
+      const archive=ref.collection('history').doc(day);
+      const copy=await tx.get(archive);
+      guard();
+      const entry={rev,body,at:Date.now()};
+      if(!copy.exists) tx.set(archive,current?{rev:current.rev,body:current.body,at:current.at}:entry);
+      tx.set(ref,entry);
+      return rev;
+    });
+  }
+  async function sync(manual=false) {
+    if(!enabled()) return;
+    if(running) { again=true; return; }
+    if(!navigator.onLine) {mark('offline');return;}
+    running=true;
+    const token=epoch, uid=fbUser.uid, stamp=raw;
+    const guard=()=>{
+      if(epoch!==token || !enabled() || fbUser.uid!==uid || stamp!==raw || stale()) throw Error('changed');
+    };
+    try {
+      guard();
+      mark('loading');
+      const service=window.firebase.firestore();
+      const ref=service.collection('taskareVaults').doc(uid);
+      const head=cloudRead(await ref.get({source:'server'}));
+      guard();
+      let remote=head?.data, rev=head?.rev||0;
+      let old;
+      if(!head) {
+        if(meta.rev) throw Error('missing');
+        const legacy=await userDocRef().get({source:'server'});
+        guard();
+        if(legacy.metadata?.fromCache) throw Error('cache');
+        if(legacy.exists) {
+          old=legacy.data();
+          remote=checked(pack({...defaultDb(),originNotes:[],...select(old,[...SYNC_KEYS_ARR,...SYNC_KEYS_OBJ])},null));
+        }
+      }
+      const local=checked(pack());
+      const base=meta.owner===uid && meta.rev && !meta.review ? await record(baseKey(uid,meta.rev)) : null;
+      guard();
+      if(meta.rev && (rev<meta.rev || (base && rev===meta.rev && !same(base,remote)))) throw Error('revision');
+      const initial=!base || !head;
+      let merged=remote?plan(local,remote,base):{data:local,conflicts:[],removed:0};
+      const needsReview=initial || meta.confirmSync || merged.significant || merged.conflicts.length || meta.review;
+      const changes=!same(local,merged.data);
+      if(!manual && !needsReview && !changes && same(remote,merged.data) && rev===meta.rev) {
+        mark('synced');
+        observe(ref);
+        return;
+      }
+      const send=!head || !same(remote,merged.data);
+      const formBusy=()=>!!document.querySelector('dialog[open],.scrim.is-open') ||
+        /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || TaskareLedger.editing();
+      if(manual || needsReview || (changes && formBusy() && !manual)) {
+        if(!manual && syncStatus!=='review') flashToast('設定の「アカウントと同期」で記録の比較が必要です');
+        mark('review');
+        if(!manual) return;
+        const choices=[['local',merged.conflicts.length?'結合して競合は端末を優先':'内容を確認して同期する']];
+        if(merged.conflicts.length) choices.push(['cloud','結合して競合はクラウドを優先']);
+        const source=head?'保護クラウド':old?'旧クラウド':'新規';
+        const description=`端末 ${fmt(db.updatedAt)} ／ ${source} ${fmt(head?.at||old?.updatedAt)}。家計簿もこのアカウントに保存します。${merged.conflicts.length?('競合 '+merged.conflicts.length+'件。優先する側を選びます。'):''}${merged.removed?('削除反映 '+merged.removed+'件。'):''}同期前の控えを端末に残します。`;
+        const choice=await dialog('同期する内容を確認',description,choices,[['端末',local],...(remote?[[source,remote]]:[]),['結合後',merged.data]]);
+        if(!choice) return;
+        guard();
+        if(choice==='cloud') merged=plan(local,remote,base,'cloud');
+      }
+      const firstCopy=initial || changes || send || needsReview;
+      const copied=firstCopy?await checkpoint('同期前'):meta.copied;
+      guard();
+      if(!head || !same(remote,merged.data)) {
+        rev=await publish(service,ref,head,merged.data,guard);
+      }
+      guard();
+      if(meta.rev!==rev || initial) await record(baseKey(uid,rev),merged.data);
+      guard();
+      const next=combined(merged.data);
+      next.settings.lastSyncAt=Date.now();
+      next.settings.syncEnabled=true;
+      if(!store(next,merged.data.ledger,{owner:uid,rev,copied})) return;
+      db=next;
+      if(!same(local.ledger,ledger)) TaskareLedger.reset();
+      if(!same(local.sharedJoined,merged.data.sharedJoined) && merged.data.sharedJoined.length) shListenAll();
+      if(!same(local,merged.data)) refresh();
+      mark('synced');
+      observe(ref);
+    } catch(e) {
+      if(epoch===token) {
+        if(e.message==='changed' && !stale()) again=true;
+        mark('error',errorText(e));
+      }
+    } finally {
+      running=false;
+      if(again && enabled()) { again=false; schedule(700); }
+    }
+  }
+  function safeData(file) {
+    const payload=file.taskareRestore===124?file.payload:{db:file.taskCalendarBackup?file.db:file};
+    const source=validate(payload.db);
+    const next={...defaultDb(),originNotes:[],...source,settings:{...defaultDb().settings,...select(source.settings,SETTINGS),
+      syncEnabled:false,timerNotify:false,gcalAutoPush:false,mirrorShared:false},running:null};
+    const book=payload.ledger??ledger;
+    checked(pack(next,book));
+    return {next,book};
+  }
+  async function restore(file) {
+    if(restoring) return;
+    try {
+      if(blocked || stale() || running || restoring) throw Error('busy');
+      const {next,book}=safeData(file);
+      restoring=true;
+      clearTimeout(fbPushTimer);
+      const before=raw;
+      const token=epoch;
+      const local=pack(), incoming=pack(next,book);
+      const keep=plan(incoming,local,null).data;
+      const choice=await dialog('端末内に復元',`この端末 ${fmt(db.updatedAt)} ／ ファイル ${fmt(file.savedAt?Date.parse(file.savedAt):null)}。復元前の控えを作り、同期を停止します。結合では同じ項目はファイルを優先します。ファイルに家計簿がない場合は今の家計簿を残します。`,
+        [['merge','今の記録も残して結合'],['replace','ファイルの内容に入れ替える']],
+        [['端末',local],['ファイル',incoming],['結合後',keep]]);
+      if(!choice) return;
+      if(choice==='replace' && !confirm('端末の内容を入れ替えます。復元前の控えは端末に残ります。よろしいですか？')) return;
+      if(token!==epoch || running || raw!==before || stale()) throw Error('changed');
+      stop();
+      const copied=await checkpoint('復元前');
+      if(raw!==before || stale()) throw Error('changed');
+      const nextDb=choice==='merge'?{...next,...select(keep,[...SYNC_KEYS_ARR,...SYNC_KEYS_OBJ]),settings:{...next.settings,...keep.settings}}:next;
+      if(choice==='merge') for(const k of ['tasks','events']) nextDb[k].push(...db[k].filter(x=>isSharedCal(x.calendarId)));
+      if(fbUser || db.settings.syncUser) nextDb.settings.syncUser={email:fbUser?.email||db.settings.syncUser?.email||''};
+      const info={owner:meta.owner||fbUser?.uid||null,copied,review:true,rev:meta.rev};
+      if(!store(nextDb,choice==='merge'?keep.ledger:book,info)) return;
+      shUnlistenAll();
+      location.reload();
+    } catch(e) {
+      flashToast(e.message==='changed'?'別の変更がありました。再確認してください。':e.message==='busy'?'保存状態または同期中の処理を確認してください。':'復元できません。ファイルと端末の空き容量を確認してください。');
+    } finally { restoring=false; }
+  }
+  async function cloudHistory() {
+    const token=epoch;
+    try {
+      if(!fbUser || !navigator.onLine || meta.owner!==fbUser.uid) return flashToast('同期したアカウントで接続してください');
+      const ref=window.firebase.firestore().collection('taskareVaults').doc(fbUser.uid).collection('history');
+      const input=document.createElement('input');
+      input.type='date';
+      input.value=todayKey();
+      input.setAttribute('aria-label','保存日');
+      const answer=dialog('クラウドの控え','その日に最初に書き込む直前の記録です。新規作成日は最初の記録です。書き込みのない日は控えがありません。',[['open','この日の控えを確認']]);
+      $('#vault-dialog p').after(input);
+      if(!await answer || !input.value || token!==epoch) return;
+      const copy=cloudRead(await ref.doc(input.value).get({source:'server'}));
+      if(token!==epoch) return;
+      if(!copy) return flashToast('この日の控えはありません');
+      await restore({taskareRestore:124,savedAt:new Date(copy.at).toISOString(),
+        payload:{db:combined(copy.data),ledger:copy.data.ledger}});
+    } catch { flashToast('クラウドの控えを読み取れませんでした'); }
+  }
+  async function browse() {
+    try {
+      const keys=(await record(null)).filter(k=>/^(copy|day):/.test(k) && (k.split(':')[2]===(meta.owner||'local') || k.split(':')[2]==='local'));
+      const stamps=keys.map(k=>{
+        const [kind,value,,label]=k.split(':');
+        const t=kind==='day'?Date.parse(value):Number(value);
+        return {t,k,label:(label||'日次')+'　'+fmt(t)};
+      }).sort((a,b)=>b.t-a.t);
+      if(!stamps.length) return flashToast('端末に保存した控えはまだありません');
+      const id=await dialog('保存時点を選択','選択後に件数を確認できます。',stamps.map(x=>[x.k,x.label]));
+      if(id) await restore(await record(id));
+    } catch { flashToast('保存した控えを読み取れませんでした'); }
+  }
+  function boot() {
+    if(blocked) alertStorage();
+    else if(raw) daily();
+    $('#vault-history').onclick=browse;
+    window.addEventListener('storage',e=>{
+      if(e.key===KEY || e.key===null) {
+        if(stale()) {blocked=true;stop();alertStorage();}
+      }
+    });
+    window.addEventListener('online',()=>{if(enabled())schedule(500);});
+    document.addEventListener('visibilitychange',()=>{
+      if(!document.hidden && enabled() && syncStatus!=='synced') schedule(900);
+    });
+  }
+  function describe() {
+    if(blocked) return '保存停止中';
+    if(meta.owner && fbUser && meta.owner!==fbUser.uid) return '別アカウントのため停止中';
+    if(!db.settings.syncUser || db.settings.syncEnabled===false) return '端末のみ・同期停止中';
+    return {synced:'同期済み',error:'同期失敗　'+syncErrCode,offline:'オフライン・未同期',pending:'端末保存済み・未同期',
+      loading:'確認中…',review:'同期前の確認が必要です',off:'接続待ち'}[syncStatus];
+  }
+  function panel(wrap) {
+    wrap.append(el('p','hint',`最終同期　${fmt(db.settings.lastSyncAt)}　控え　${fmt(meta.copied)}${historyError?'　日次保存失敗':''}`));
+    const button=el('button','cta ghost','端末とクラウドを比較・同期');
+    button.type='button';
+    button.onclick=async()=>{
+      if(blocked) return alertStorage();
+      if(!fbUser || meta.owner && meta.owner!==fbUser.uid) return flashToast('元のアカウントでログインしてください');
+      if(db.settings.syncEnabled===false) return flashToast('先に記録の同期をオンにしてください');
+      await sync(true);
+    };
+    wrap.append(button);
+    if(meta.owner && meta.owner===fbUser.uid) {
+      const historyButton=el('button','cta ghost','クラウドの控えを確認');
+      historyButton.type='button';
+      historyButton.onclick=cloudHistory;
+      wrap.append(historyButton);
+    }
+  }
+  return {load,store,boot,schedule,sync,enabled,stop,backup,restore,describe,panel,pack,plan,
+    book:()=>ledger, writeLedger,toggle:on=>store(db,ledger,{...meta,confirmSync:on}),
+    validOwner:(uid,email)=>meta.owner?meta.owner===uid:!db.settings.syncUser?.email||db.settings.syncUser.email===email,ok:()=>!blocked,
+    needsReview:()=>restoring || !!meta.review};
+})();
