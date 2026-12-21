@@ -1,0 +1,45 @@
+:root[data-starlight] body { isolation:isolate; }
+:root[data-starlight] body::before,:root[data-starlight] body::after { content:none; }
+.star-field { position:fixed; inset:0; width:100%; height:100%; z-index:-1; pointer-events:none; }
+.palette-sw:has(canvas) { overflow:hidden; }
+.palette-sw canvas { width:100%; height:100%; display:block; object-fit:cover; }
+.timer-group + .timer-group { border-top:1px solid var(--tc-line); }
+.timer-group summary { padding:13px 5px; font-weight:600; cursor:pointer; font-size:14px; }
+.timer-group summary span { float:right; font-size:12px; color:var(--tc-accent); }
+.timer-group .icon-row { width:100%; }
+#focus:is([data-timer=polaris],[data-timer=petal],[data-timer=ember]) {
+  isolation:isolate; overflow:hidden; color:white; background:var(--dial-ground);
+  --tc-ink:white; --tc-ink2:#ffffffde; --tc-ink3:#ffffffbd; --tc-line:#ffffff44; --dial-ink:white;
+}
+#focus[data-timer=polaris] { --dial-ground:#050a14; --dial-accent:#c5e4ff; }
+#focus[data-timer=petal] { --dial-ground:#200d1b; --dial-accent:#ffb4d4; }
+#focus[data-timer=ember] { --dial-ground:#041e1c; --dial-accent:#e1ffae; }
+#focus:has(.star-field) .scene-face {
+  background:radial-gradient(closest-side,var(--dial-ground),color-mix(in srgb,var(--dial-ground) 68%,transparent) 76%,transparent);
+  text-shadow:0 2px 12px var(--dial-ground);
+}
+#focus:has(.star-field) .fa-time { color:white; font-weight:400; font-variant-numeric:tabular-nums; }
+#focus:has(.star-field) .fa-set { color:var(--dial-accent); }
+#focus:has(.star-field) .fa-task { color:white; text-shadow:0 1px 6px var(--dial-ground); }
+#focus[data-timer=polaris] .scene-arc { filter:drop-shadow(0 0 5px #9ccfff); }
+#focus[data-timer=polaris] .scene-face::before {
+  content:'';position:absolute;inset:1%;border-radius:50%;border:1px dotted #cce6ff91;
+}
+.blossom i {
+  position:absolute; inset:5% 30%; border:1px solid #ffc7e19e; border-radius:50%;
+  transform:rotate(calc(var(--i) * 20deg)); box-shadow:inset 0 0 13px #ff9bb633;
+  animation:petal-turn 58s linear infinite;
+}
+.blossom .fa-time,.blossom .fa-set { position:relative; }
+@keyframes petal-turn { to { transform:rotate(calc(180deg + var(--i) * 20deg)); } }
+#focus[data-timer=petal] .scene-meter { height:3px; width:60%; margin:3px auto; background:#ffffff28; }
+#focus[data-timer=petal] .scene-meter i { box-shadow:0 0 10px #ff9ec4; }
+.fire-clock::before {
+  content:'';position:absolute;inset:9%;border-radius:50%;
+  background:repeating-conic-gradient(#e5ffacbd 0deg 1deg,transparent 1deg 6deg);
+  -webkit-mask:radial-gradient(closest-side,transparent 94%,black 95%);
+  mask:radial-gradient(closest-side,transparent 94%,black 95%);
+}
+.fire-clock .scene-arc { filter:drop-shadow(0 0 7px #befd5f); }
+#focus:is(.is-paused,.is-finished) .blossom i { animation-play-state:paused; }
+@media (prefers-reduced-motion:reduce) { .blossom i { animation:none; } }

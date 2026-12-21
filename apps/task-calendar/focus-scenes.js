@@ -54,6 +54,9 @@ const FOCUS_SCENES = (() => {
     </g>
   </svg>`;
   return {
+    polaris: `<div class="scene-face">${dial}${digits}</div>${caption}`,
+    petal: `<div class="scene-face blossom">${Array.from({length:9},(_,i)=>`<i style="--i:${i}"></i>`).join('')}${digits}</div>${meter}${caption}`,
+    ember: `<div class="scene-face fire-clock">${dial}${digits}</div>${caption}`,
     bubbles: `<div class="sky" aria-hidden="true">${sky}</div><div class="scene-face orb">${dial}${digits}</div>${caption}`,
     koi: `<div class="scene-face">${pond}${dial}${digits}</div>${caption}`,
     signal: `<div class="receiver"><div class="receiver-head" aria-hidden="true"><i></i>STEREO<span>TS – 01</span></div>

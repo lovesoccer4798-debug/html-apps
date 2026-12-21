@@ -99,6 +99,6 @@ const { chromium } = require('playwright');
     await page.evaluate(() => { db.routines[2].periodEnd=toKey(addDays(new Date(),-1)); document.querySelector('#routines-body').dataset.day='old'; refreshRoutineDay(); });
     assert.deepEqual(await titles(),['春の読書','期限なし']);
     assert.deepEqual(errors,[]);
-    console.log('PASS 36 palettes day/night, transparent headers + filters, sticky blur, five icon sets + favorites, archive dates, history and extension');
+    console.log('PASS 41 palettes day/night, transparent headers + filters, sticky blur, five icon sets + favorites, archive dates, history and extension');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

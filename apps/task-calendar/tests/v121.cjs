@@ -16,6 +16,7 @@ const path = require('node:path');
     const shot = name => page.screenshot({ path: '/tmp/taskare-v121/' + name + '.png', animations: 'disabled' });
     await page.evaluate(() => setScreen('settings'));
     await page.getByRole('button', { name: 'タイマーのデザイン', exact: true }).click();
+    await page.locator('#timerstyle-list summary').filter({hasText:'小さな風景'}).click();
     await page.locator('#timerstyle-list').getByText('シャボン日和').click();
     await page.click('#design-open');
     await page.click('[data-setting="palette"]');
@@ -68,8 +69,8 @@ const path = require('node:path');
       db.running.endAt -= 600000;
       renderTimerStyleList();
     });
-    for (const [i, style] of ['bubbles', 'koi', 'signal', 'pudding'].entries()) {
-      await page.evaluate(i => document.querySelectorAll('#timerstyle-list button')[i].click(), i);
+    for (const style of ['bubbles', 'koi', 'signal', 'pudding']) {
+      await page.evaluate(id => document.querySelector('[data-timer-style="'+id+'"]').click(), style);
       assert.equal(await page.locator('#focus').getAttribute('data-timer'), style);
       await page.evaluate(() => { pauseTimer(); updateTimerUI(); });
       assert.ok(await page.evaluate(() => Math.abs(+$('#focus-art').style.getPropertyValue('--remaining') - .6) < .01));
