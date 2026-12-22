@@ -5,6 +5,7 @@
 > 詳細は書かない — このファイルは薄い索引に保ち、詳細は各タスクファイルの作業ログに書く。
 
 - **最終更新**: 2026-12-22
+- **TaskARE v129**　[プロフ編集時の同期確認](../docs/adr/20261222-task-calendar-profile-review.md)。通知の反復を再現し、分割保存と2端末の編集を隔離検証。公開と実機確認は未実施。
 - **TaskARE v128**　原点ノートの保護、[日記の本文保存](../docs/adr/20261222-task-calendar-diary-archive.md)、プロフ帳と一括整理を隔離検証。実機と本番Workerの更新・確認は未実施。
 - **TaskARE v127**　[分割保存と世代管理](../docs/adr/20261222-task-calendar-vault-capacity.md)。隔離検証済み。実機・本番ルール更新・切り替えは未実施。
 - **TaskARE v126**　[光の粒](../apps/task-calendar/specs/task-calendar-design-styles.md)。背景5種とタイマー3種を追加。明暗・横画面・オフラインを検証。実機確認と公開は未実施。
