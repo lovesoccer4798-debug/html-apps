@@ -140,6 +140,33 @@ const { chromium } = require('playwright');
     await second.locator('[data-choice=local]').click();
     await second.waitForFunction(()=>syncStatus==='synced');
     assert.ok(await second.evaluate(()=>db.notes['2026-01-03']==='星🌸'.repeat(140000) && db.tasks[0].id==='one'));
+    const archivedRev=await host.evaluate(async()=>{
+      const ref=firebase.firestore().collection('taskareVaults').doc(fbUser.uid);
+      const rev=(await ref.get()).data().rev;
+      db.people=['Demo'];
+      db.peopleProfiles={Demo:{nick:'initial'}};
+      persistLocal();await TaskareVault.sync();
+      return rev-1;
+    });
+    await second.waitForFunction(()=>db.peopleProfiles.Demo?.nick==='initial');
+    await second.evaluate(()=>{
+      window.prompts=[];
+      flashToast=s=>prompts.push(s);
+      openPerson('Demo');
+    });
+    await second.locator('.prof-edit-mini').click();
+    const realName=second.getByLabel('本名（任意）',{exact:true});
+    await realName.fill('phone');
+    assert.ok(await second.evaluate(()=>JSON.parse(localStorage.getItem('nest.task-calendar.v3')).db.peopleProfiles.Demo.realName==='phone'));
+    await host.evaluate(async()=>{
+      db.peopleProfiles.Demo.nick='computer';
+      persistLocal();await TaskareVault.sync();
+    });
+    await second.waitForFunction(()=>syncStatus==='editing');
+    await realName.blur();
+    await second.waitForFunction(()=>syncStatus==='synced' && db.peopleProfiles.Demo.nick==='computer');
+    await host.waitForFunction(()=>db.peopleProfiles.Demo.realName==='phone');
+    assert.deepEqual(await second.evaluate(()=>[db.peopleProfiles.Demo.realName,prompts.length]),['phone',0]);
     await second.evaluate(()=>{TaskareVault.stop();renderSyncCard();});
     for(const action of ['open','legacy']) {
       await second.evaluate(()=>Array.from(document.querySelectorAll('#sync-body button')).find(b=>b.textContent==='クラウドの控えを確認').click());
@@ -156,7 +183,7 @@ const { chromium } = require('playwright');
       const attempts=[ref.set({rev:head.rev+1,body:'{}',at:1}),part.set({rev:head.rev,body:'x'}),part.delete()];
       return Promise.all(attempts.map(p=>p.then(()=>true,e=>e.code)));
     }),Array(3).fill(deny));
-    assert.deepEqual(await host.evaluate(async()=>{
+    assert.deepEqual(await host.evaluate(async archivedRev=>{
       const ref=firebase.firestore().collection('taskareVaults').doc(fbUser.uid);
       TaskareVault.stop();
       const before=(await ref.get()).data().rev;
@@ -177,13 +204,13 @@ const { chromium } = require('playwright');
         if(syncStatus!=='synced') throw Error(n+' '+syncStatus+' '+syncErrCode);
         const docs=(await ref.collection('cycles').get()).docs;
         counts.push(docs.length);
-        if(n===0 && docs.some(d=>d.data().rev!==before-1)) throw Error('same day overwrite');
+        if(n===0 && docs.some(d=>d.data().rev!==archivedRev)) throw Error('same day overwrite');
       }
       const latest=(await ref.collection('cycles').get()).docs.find(d=>d.data().day===todayKey());
       const parts=await Promise.all(['0','1'].map(i=>latest.ref.collection('parts').doc(i).get()));
       const archived=JSON.parse(parts.map(p=>p.data().body).join(''));
       return [stopped,counts[0],counts[1]>=4,counts.every(c=>c<=23),archived.notes['2026-01-05'],(await ref.collection('history').doc(first).get()).data().rev];
-    }),[true,3,true,true,'365',1]);
+    },archivedRev),[true,3,true,true,'365',1]);
     assert.deepEqual(await host.evaluate(async()=>{
       const ref=firebase.firestore().collection('taskareVaults').doc(fbUser.uid);
       const head=(await ref.get()).data();

@@ -22,3 +22,11 @@
 .vault-capacity[data-level="85"] progress { accent-color: #d46a24; }
 .vault-capacity[data-level="95"] progress { accent-color: #cd4252; }
 .vault-capacity [role=status] { border-inline-start: 3px solid currentColor; padding-inline-start: 8px; }
+
+.vault-conflict { min-width: 0; margin: 16px 0; padding: 8px; border: 1px solid var(--tc-line); border-radius: 12px; overflow-wrap: anywhere; }
+.vault-conflict legend { font-size: 14px; font-weight: 700; padding: 0 5px; }
+.vault-conflict label { display: grid; grid-template-columns: 22px 1fr; padding: 10px; border-radius: 8px; gap: 4px; cursor: pointer; }
+.vault-conflict label:has(:checked) { background: var(--tc-surface2); outline: 2px solid var(--tc-accent); }
+.vault-conflict input { accent-color: var(--tc-accent); }
+.vault-conflict span { grid-column: 2; white-space: pre-wrap; max-height: 10rem; overflow: auto; font-size: 14px; }
+#vault-dialog button:disabled { opacity: .5; }

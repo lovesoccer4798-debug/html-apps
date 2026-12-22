@@ -10,7 +10,7 @@ const TaskareVault = (() => {
   const object = v => !!v && typeof v === 'object' && !Array.isArray(v);
   const select = (src,keys) => Object.fromEntries(keys.filter(k=>Object.hasOwn(src,k)).map(k=>[k,src[k]]));
   let raw = null, ledger = null, meta = {}, blocked = false, legacyLedger;
-  let historyDB, dailyKey, historyError = false, running = false, epoch = 0, unsubscribe, pending;
+  let historyDB, dailyKey, historyError = false, running = false, epoch = 0, unsubscribe, notified, editTimer;
   let again = false, restoring = false;
   const stale = () => blocked || localStorage.getItem(KEY)!==raw;
   function validate(data, strict=false) {
@@ -164,26 +164,39 @@ const TaskareVault = (() => {
   }
   // Unrelated additions always survive. Only a common base can establish a deletion.
   function plan(local,cloud,base,prefer='local') {
-    const conflicts=[];
+    const conflicts=[], details=[];
     let removed=0, significant=false;
-    function choose(a,b,c,path) {
+    function conflict(a,b,path,key,field) {
+      conflicts.push(path);
+      const index=details.push({a,b,path,key,field})-1;
+      return (Array.isArray(prefer)?prefer[index]:prefer)==='cloud'?b:a;
+    }
+    function choose(a,b,c,path,key,field) {
       if(same(a,b)) return a;
       if(base && path==='originNotes' && c!==undefined && (a===undefined || b===undefined)) {
-        conflicts.push(path);
         significant=true;
-        return prefer==='cloud'?b:a;
+        return conflict(a,b,path,key,field);
       }
       if(base && same(a,c)) return b;
       if(base && same(b,c)) return a;
       if(!base && (a===undefined || b===undefined)) return a===undefined?b:a;
-      conflicts.push(path);
-      return prefer==='cloud'?b:a;
+      if(path==='peopleProfiles' && object(a) && object(b) && (!c || object(c)) &&
+          !a._removed && !b._removed && (!field || field==='_links' || field==='_meta')) {
+        const entries=[];
+        for(const k of new Set([...Object.keys(b),...Object.keys(a),...Object.keys(c||{})])) {
+          const own=x=>x && Object.hasOwn(x,k)?x[k]:undefined;
+          const v=choose(own(a),own(b),own(c),path,key,field?field+'.'+k:k);
+          if(v!==undefined) entries.push([k,v]);
+        }
+        return Object.fromEntries(entries);
+      }
+      return conflict(a,b,path,key,field);
     }
     function rows(a,b,c,path) {
       const items=new Map();
       let lost=0;
       for(const key of new Set([...b.keys(),...a.keys(),...c.keys()])) {
-        const v=choose(a.get(key),b.get(key),c.get(key),path);
+        const v=choose(a.get(key),b.get(key),c.get(key),path,key);
         if(v!==undefined) items.set(key,v);
         else if(a.has(key)||b.has(key)) lost++;
       }
@@ -203,7 +216,7 @@ const TaskareVault = (() => {
       categories:arr(a.categories,b.categories,c?.categories,'カテゴリ'),
       budgets:obj(a.budgets,b.budgets,c?.budgets,'予算')
     };
-    return {data:checked(result),conflicts,removed,significant};
+    return {data:checked(result),conflicts,details,removed,significant};
   }
   function combined(data) {
     const result={...db,...select(data,[...SYNC_KEYS_ARR,...SYNC_KEYS_OBJ]),settings:{...db.settings,...data.settings}};
@@ -211,7 +224,61 @@ const TaskareVault = (() => {
     return result;
   }
   const fmt = t => t ? new Date(t).toLocaleString('ja-JP') : '未記録';
-  function dialog(title,desc,actions,columns=[]) {
+  function conflictFields(sheet,review,submit) {
+    const labels={peopleProfiles:'プロフィール',dayLogs:'日記',notes:'メモ',tasks:'タスク',events:'予定',
+      originNotes:'原点ノート',sleep:'睡眠',routines:'ルーティン',settings:'設定',anniversaries:'記念日',
+      people:'人物',calendars:'カレンダー',goals:'目標',periodNotes:'振り返り',_avatar:'アイコン',
+      '_meta.favorite':'お気に入り','_meta.pinned':'ピン留め','_meta.groups':'グループ',_guestbook:'回答',_requests:'依頼履歴'};
+    const fields={title:'タイトル',date:'日付',time:'開始',end:'終了',endTime:'終了',who:'誰と',place:'場所',
+      color:'色',memo:'メモ',reason:'理由',reflection:'ひとこと',pinned:'固定',updatedAt:'更新日時',
+      createdAt:'作成日時',bed:'就寝',wake:'起床',done:'完了',amount:'金額',name:'名前'};
+    const show=(v,other)=>{
+      if(v===null) return '未設定';
+      if(v===undefined || v?._removed) return '削除する';
+      if(typeof v==='boolean') return v?'オン':'オフ';
+      if(typeof v==='string') return v || '空欄';
+      if(object(v)) {
+        const keys=[...new Set([...Object.keys(v),...Object.keys(other||{})])].filter(k=>!['id','code','requestCode'].includes(k) && !same(v[k],other?.[k]));
+        if(keys.length) return keys.map(k=>{
+          const label=fields[k]||PROFILE_FIELDS.find(f=>f.key===k)?.label||labels[k]||k;
+          const value=k==='url' && v.code?'リンク発行済み':/^(createdAt|updatedAt)$/.test(k) && typeof v[k]==='number'?fmt(v[k]):show(v[k]);
+          return label+'　'+value;
+        }).join('\n');
+        return v.title||v.name||'変更のない項目のみ';
+      }
+      if(Array.isArray(v)) return v.map(item=>show(item)).join('、')||'なし';
+      return String(v);
+    };
+    const hint=el('p','hint','');
+    hint.setAttribute('aria-live','polite');
+    const cells=sheet.querySelectorAll('table tr td:last-child');
+    function update() {
+      const left=review.selected.filter(v=>!v).length;
+      submit.disabled=left>0;
+      const preview=left?null:review.preview();
+      hint.textContent=left?'あと'+left+'件、残す内容を選んでください。':
+        preview.removed?'削除が反映される記録が'+preview.removed+'件あります。':'選んだ内容と、それ以外の変更をまとめます。';
+      const counts=preview?Object.values(stats(preview.data)):[];
+      cells.forEach((cell,i)=>{cell.textContent=left?'—':String(counts[i]);});
+    }
+    review.details.forEach(({a,b,key,path,field},i)=>{
+      const box=el('fieldset','vault-conflict');
+      const name=[...PROFILE_FIELDS,...PROFILE_SOCIAL_FIELDS].find(f=>f.key===field?.replace(/^_links\./,''))?.label;
+      box.append(el('legend','',[labels[path]||path,a?.title||b?.title||key,name||labels[field]||field].filter(Boolean).join(' ・ ')));
+      for(const [side,label,value] of [['local','この端末',a],['cloud','クラウド',b]]) {
+        const row=el('label');
+        const radio=el('input');
+        radio.type='radio';radio.name='resolve-'+i;radio.value=side;
+        radio.onchange=()=>{review.selected[i]=side;update();};
+        row.append(radio,el('strong','',label),el('span','',show(value,side==='local'?b:a)));
+        box.append(row);
+      }
+      sheet.insertBefore(box,submit);
+    });
+    sheet.insertBefore(hint,submit);
+    update();
+  }
+  function dialog(title,desc,actions,columns=[],review=null) {
     const sheet=$('#vault-dialog');
     if(sheet.open) return Promise.resolve(null);
     sheet.replaceChildren(el('h2','',title),el('p','',desc));
@@ -237,7 +304,12 @@ const TaskareVault = (() => {
         b.onclick=()=>sheet.close(key);
         sheet.append(b);
       }
-      sheet.onclose=()=>resolve(sheet.returnValue||null);
+      if(review) conflictFields(sheet,review,sheet.querySelector('[data-choice=local]'));
+      sheet.onclose=()=>{
+        const result=sheet.returnValue;
+        sheet.replaceChildren();
+        resolve(result||null);
+      };
       sheet.showModal();
       sheet.scrollTop=0;
     });
@@ -250,7 +322,7 @@ const TaskareVault = (() => {
     epoch++;
     clearTimeout(fbPushTimer);
     unsubscribe?.(); unsubscribe=null;
-    again=false; pending=null;
+    again=false; notified=null; clearTimeout(editTimer);
   }
   function errorText(e) {
     if(/permission|denied/i.test(e?.code||'')) return '保護用の保存先にアクセスできません。設定を確認してください。';
@@ -264,6 +336,7 @@ const TaskareVault = (() => {
     return '同期できませんでした。接続と保存状態を確認してください。';
   }
   function mark(status,message='') {
+    if(status==='synced') notified=null;
     syncErrCode=message;
     setSyncStatus(status);
   }
@@ -371,6 +444,28 @@ const TaskareVault = (() => {
       return rev;
     });
   }
+  function formBusy() {
+    return !!document.querySelector('dialog[open],.scrim.is-open') ||
+      /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || TaskareLedger.editing();
+  }
+  function deferEdit() {
+    mark('editing');
+    clearTimeout(editTimer);
+    const token=epoch;
+    function resume() {
+      if(token!==epoch || !enabled() || syncStatus!=='editing') return;
+      if(formBusy()) editTimer=setTimeout(resume,800);
+      else schedule(300);
+    }
+    editTimer=setTimeout(resume,800);
+  }
+  function review(uid) {
+    if(notified!==uid) {
+      notified=uid;
+      flashToast('設定の「アカウントと同期」で記録の比較が必要です');
+    }
+    mark('review');
+  }
   async function sync(manual=false,upgrade=false) {
     if(!enabled()) return;
     if(running) { again=true; return; }
@@ -409,27 +504,39 @@ const TaskareVault = (() => {
       const initial=!base || !head;
       let merged=remote?plan(local,remote,base):{data:local,conflicts:[],removed:0};
       const needsReview=(split && !meta.split) || initial || meta.confirmSync || merged.significant || merged.conflicts.length || meta.review;
-      const changes=!same(local,merged.data);
+      let changes=!same(local,merged.data);
       if(!manual && !needsReview && !changes && same(remote,merged.data) && rev===meta.rev) {
         mark('synced');
         observe(ref);
         return;
       }
       const send=!head || !same(remote,merged.data);
-      const formBusy=()=>!!document.querySelector('dialog[open],.scrim.is-open') ||
-        /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || TaskareLedger.editing();
-      if(manual || needsReview || (changes && formBusy() && !manual)) {
-        if(!manual && syncStatus!=='review') flashToast('設定の「アカウントと同期」で記録の比較が必要です');
+      if(!manual && (changes || needsReview) && formBusy()) {deferEdit();return;}
+      if(!manual && needsReview) {review(uid);return;}
+      if(manual) {
+        notified=uid;
         mark('review');
-        if(!manual) return;
-        const choices=[['local',merged.conflicts.length?'結合して競合は端末を優先':'内容を確認して同期する']];
-        if(merged.conflicts.length) choices.push(['cloud','結合して競合はクラウドを優先']);
-        const source=head?'保護クラウド':old?'旧クラウド':'新規';
-        const description=(upgrade?'分割保存に切り替えます。先に全端末を更新し、ファイルを保存してください。旧版は同期できなくなり、通常保存には戻せません。':split?'分割保存で同期します。':'')+`端末 ${fmt(db.updatedAt)} ／ ${source} ${fmt(head?.at||old?.updatedAt)}。家計簿もこのアカウントに保存します。${merged.conflicts.length?('競合 '+merged.conflicts.length+'件。優先する側を選びます。'):''}${merged.conflicts.includes('originNotes')?'原点ノートに差があります。残したい記録がある側を優先してください。':''}${merged.removed?('削除反映 '+merged.removed+'件。'):''}同期前の控えを端末に残します。`;
-        const choice=await dialog('同期する内容を確認',description,choices,[['端末',local],...(remote?[[source,remote]]:[]),['結合後',merged.data]]);
-        if(!choice) return;
+        const source=head?'クラウド':old?'旧クラウド':'新規';
+        const details=merged.details||[];
+        const selected=Array(details.length).fill(null);
+        const preview=()=>plan(local,remote,base,selected);
+        const description=[
+          upgrade?'分割保存に切り替えます。先に全端末を更新し、ファイルを保存してください。旧版は同期できなくなり、通常保存には戻せません。':'',
+          'この端末 '+fmt(db.updatedAt)+' ／ '+source+' '+fmt(head?.at||old?.updatedAt)+'。',
+          details.length?'内容の異なる項目だけ、残す方を選んでください。クラウドには別の端末から同期した内容も含まれます。':'端末とクラウドの変更を一つにまとめます。',
+          !details.length && merged.removed?'削除反映 '+merged.removed+'件。':'',
+          '家計簿も同期し、同期前の控えを端末に残します。'
+        ].join('');
+        const choice=await dialog('同期する内容を確認',description,
+          [['local',upgrade?'分割保存に切り替えて同期する':details.length?'選んだ内容で同期する':'内容を確認して同期する']],
+          [['端末',local],...(remote?[[source,remote]]:[]),['結合後',merged.data]],
+          details.length?{details,selected,preview}:null);
+        if(!choice || selected.some(v=>!v)) return;
         guard();
-        if(choice==='cloud') merged=plan(local,remote,base,'cloud');
+        if(details.length) {
+          merged=preview();
+          changes=!same(local,merged.data);
+        }
       }
       const firstCopy=upgrade || initial || changes || send || needsReview;
       const copied=firstCopy?await checkpoint('同期前'):meta.copied;
@@ -440,14 +547,16 @@ const TaskareVault = (() => {
       guard();
       if(meta.rev!==rev || initial) await record(baseKey(uid,rev),merged.data);
       guard();
+      if(!manual && changes && formBusy()) {deferEdit();return;}
       const next=combined(merged.data);
       next.settings.lastSyncAt=Date.now();
       next.settings.syncEnabled=true;
       if(!store(next,merged.data.ledger,{owner:uid,rev,copied,split})) return;
-      db=next;
+      if(changes) db=next;
+      else Object.assign(db.settings,{lastSyncAt:next.settings.lastSyncAt,syncEnabled:true});
       if(!same(local.ledger,ledger)) TaskareLedger.reset();
       if(!same(local.sharedJoined,merged.data.sharedJoined) && merged.data.sharedJoined.length) shListenAll();
-      if(!same(local,merged.data)) refresh();
+      if(changes) refresh();
       mark('synced');
       observe(ref);
     } catch(e) {
@@ -601,7 +710,7 @@ const TaskareVault = (() => {
     if(meta.owner && fbUser && meta.owner!==fbUser.uid) return '別アカウントのため停止中';
     if(!db.settings.syncUser || db.settings.syncEnabled===false) return '端末のみ・同期停止中';
     return {synced:'同期済み',error:'同期失敗　'+syncErrCode,offline:'オフライン・未同期',pending:'端末保存済み・未同期',
-      loading:'確認中…',review:'同期前の確認が必要です',off:'接続待ち'}[syncStatus];
+      editing:'入力が終わると自動で同期します',loading:'確認中…',review:'同期前の確認が必要です',off:'接続待ち'}[syncStatus];
   }
   function capacity(wrap) {
     if(blocked) return;
@@ -635,7 +744,7 @@ const TaskareVault = (() => {
       if(db.settings.syncEnabled===false) return flashToast('先に記録の同期をオンにしてください');
       await sync(true);
     };
-    wrap.append(button,el('p','hint','この端末とクラウドの件数を比べます。初めて使う端末では「結合後」を確認してから同期してください。'));
+    wrap.append(button,el('p','hint','この端末とクラウドの件数を比べます。初めて使う端末では「結合後」を確認してください。同じ欄を両方で変更した場合は、残す内容を個別に選べます。'));
     if(meta.owner && meta.owner===fbUser.uid) {
       if(!meta.split && meta.rev && enabled()) {
         const upgrade=el('button','cta ghost','分割保存に切り替える');

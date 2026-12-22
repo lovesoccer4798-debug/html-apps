@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v128';
+const APP_VERSION = 'v129';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -2688,7 +2688,7 @@ const HELP_FAQ = [
     { q: 'バックアップの取り方は？', a: '設定 → アカウント・データ → バックアップ →「バックアップを書き出す」でファイルを保存できます。', more: 'プロフィールの写真、ビジョンボードの端末内画像、Buddyの設定や画像はこのファイルに含まれません。元の画像も保管してください。' },
     { q: '機種変更・別の端末に移すには？', a: '元の端末で「同期済み」を確認し、新しい端末のTaskAREで同じGoogleアカウントにログインします。設定 → 連携・同期 → アカウントと同期で「記録と家計簿を同期する」をオンにして、初回の比較を確定します。', more: '比較画面が出なければ「端末とクラウドを比較・同期」を押します。PCのログイン時刻が新しいだけで過去の記録が消えることはありません。端末だけに保存した写真や友達調整の発行履歴は移りません。Googleカレンダー連携は別の設定です。' },
     { q: '「端末とクラウドを比較・同期」はいつ使う？', a: '新しい端末で初めて使うときや、別の端末での変更が届かないときに使います。「結合後」の件数と削除の表示を確かめ、問題がなければ同期します。', more: '初回は片方だけにある記録を残します。次回からは前回の同期後に編集・削除した内容も反映されます。件数に違和感があればキャンセルし、両端末でバックアップを書き出しましょう。' },
-    { q: '競合するときは端末とクラウドのどちらを優先する？', a: '同じ項目に異なる内容があるとき、残したい内容が今の端末にあれば「端末を優先」、別の端末から同期済みなら「クラウドを優先」を選びます。', more: '選択はすべての競合に適用されます。件数が同じでも内容が違う場合があります。判断できなければキャンセルしてください。' },
+    { q: '同期で内容が違うときはどうする？', a: 'プロフの別々の欄は自動でまとめます。同じ欄に別の内容を入れた場合は、それぞれ残したい内容を選びます。', more: '「この端末」は今見ている端末、「クラウド」は他の端末からも同期された記録です。わからない場合はキャンセルできます。入力中に届いた変更は入力後に再確認します。' },
     { q: '「クラウドの控えを確認」で何が戻せる？', a: '誤って記録を消したときなどに、保存日を指定して当時の件数を確認できます。日付は予定の日ではなく、クラウドに変更を書き込んだ日です。', more: '控えはその日最初の書き込み直前の状態です。初回作成日は最初に保存した状態で、書き込みのない日は控えがありません。復元前に今の記録をファイルに保存しましょう。復元すると端末の同期が止まります。内容を確かめてから再開してください。' },
     { q: 'ホーム画面に置ける？（アプリみたいに）', a: 'できます。ブラウザの「ホーム画面に追加」で、アプリのように全画面で開けます。', more: 'iPhoneはSafariの共有ボタン →「ホーム画面に追加」。Androidはメニュー →「ホーム画面に追加」。' },
   ]],
@@ -4212,8 +4212,8 @@ function kanaBucket(name) {
   return 'other';
 }
 function peopleSearchText(name, prof, groups) {
-  const links = profileLinks(prof);
-  const guest = profileGuestbook(prof).flatMap((r) => Object.values(r.answers || {}));
+  const links = prof._links || {};
+  const guest = (Array.isArray(prof._guestbook) ? prof._guestbook : []).flatMap((r) => Object.values(r.answers || {}));
   return [name, prof.realName, prof.nick, prof.relation, prof.birthday, prof.age, prof.personality, prof.likes, prof.met, prof.next, prof.memory, ...Object.values(links), ...guest, ...(groups || [])]
     .join(' ')
     .toLowerCase();
@@ -4338,8 +4338,8 @@ function renderPeopleBookResults(names = allPeopleNames(), groups = peopleGroups
   const query = (ui.peopleQuery || '').trim().toLowerCase();
   const entries = names.map((name) => {
     const prof = (db.peopleProfiles || {})[name] || {};
-    const meta = personMeta(name);
-    const itemGroups = meta.groups || [];
+    const meta = prof._meta || {};
+    const itemGroups = Array.isArray(meta.groups) ? meta.groups : [];
     const filled = profileFilled(name).length;
     const evCount = personEventList(name).length;
     return { name, prof, meta, groups: itemGroups, filled, evCount, kana: kanaBucket(name), search: peopleSearchText(name, prof, itemGroups) };
@@ -4396,7 +4396,7 @@ function renderPeopleBookResults(names = allPeopleNames(), groups = peopleGroups
     pin.setAttribute('aria-pressed', String(!!pmeta.pinned));
     pin.innerHTML = ICONS.pin;
     pin.onclick = () => {
-      pmeta.pinned = !pmeta.pinned;
+      personMeta(name).pinned = !pmeta.pinned;
       save();
       renderPeopleBook();
     };
@@ -4518,7 +4518,7 @@ function buildProfileView(name, prof) {
   hero.append(heroText);
   card.append(hero);
 
-  const links = PROFILE_SOCIAL_FIELDS.map((f) => ({ ...f, url: normalizeProfileUrl(f.key, profileLinks(prof)[f.key]) })).filter((x) => x.url);
+  const links = PROFILE_SOCIAL_FIELDS.map((f) => ({ ...f, url: normalizeProfileUrl(f.key, prof._links?.[f.key]) })).filter((x) => x.url);
   if (links.length) {
     const linkRow = el('div', 'prof-links');
     links.forEach((x) => {
@@ -4562,7 +4562,7 @@ function buildProfileView(name, prof) {
 }
 
 function buildProfileGuestbookView(name, prof) {
-  const rows = profileGuestbook(prof).slice().sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
+  const rows = (Array.isArray(prof._guestbook) ? prof._guestbook : []).slice().sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
   if (!rows.length) return null;
   const wrap = el('div', 'prof-guestbook');
   wrap.append(el('p', 'prof-guestbook-title', '本人に書いてもらったプロフィール帳'));
@@ -4644,6 +4644,7 @@ function buildProfileEdit(name, prof) {
       if (f.key === 'age') manualAge = v;
       if (v.trim()) personProfile(name)[f.key] = v; else delete personProfile(name)[f.key];
       if (f.key === 'birthday') syncAge();
+      if (!persistLocal()) return;
       clearTimeout(input._t);
       input._t = setTimeout(save, 400);
     });
@@ -4655,7 +4656,7 @@ function buildProfileEdit(name, prof) {
   const linkHead = el('p', 'section-label prof-link-head', 'SNS・リンク');
   card.append(linkHead);
   card.append(el('p', 'hint', 'Instagram、X、note、TikTokなど、その人のページを開けるリンクを残せます。'));
-  const links = profileLinks(prof);
+  const links = prof._links || {};
   for (const f of PROFILE_SOCIAL_FIELDS) {
     const wrap = el('div', 'prof-field');
     wrap.append(el('label', 'f-label', f.label));
@@ -4670,6 +4671,7 @@ function buildProfileEdit(name, prof) {
       const box = profileLinks(p);
       const v = input.value.trim();
       if (v) box[f.key] = v; else delete box[f.key];
+      if (!persistLocal()) return;
       clearTimeout(input._t);
       input._t = setTimeout(save, 400);
     });
@@ -4704,7 +4706,7 @@ function profileRequestLocalList() {
   const list = [];
   Object.keys(db.peopleProfiles || {}).forEach((personName) => {
     const prof = personProfile(personName);
-    prof._requests = Array.isArray(prof._requests) ? prof._requests : [];
+    if (!Array.isArray(prof._requests)) return;
     prof._requests.forEach((r) => {
       r.personName = r.personName || personName;
       list.push(r);

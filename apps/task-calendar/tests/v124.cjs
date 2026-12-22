@@ -61,6 +61,91 @@ const path = require('node:path');
     return p;
   }
   try {
+    const pc=await device();
+    const original=await pc.evaluate(async()=>{
+      db.people=['Demo'];
+      db.peopleProfiles={Demo:{nick:'first',_links:{x:'a'},_meta:{favorite:false}}};
+      persistLocal();
+      await approve();
+      return mock.head;
+    });
+    const phone=await device(original);
+    await phone.evaluate(async()=>{await approve();window.alerts=[];flashToast=t=>alerts.push(t);});
+    const update=await pc.evaluate(async()=>{
+      db.peopleProfiles.Demo.nick='PC';
+      db.peopleProfiles.Demo._links.x='b';
+      persistLocal();
+      await TaskareVault.sync();
+      return mock.head;
+    });
+    const busy=await phone.evaluate(async head=>{
+      mock.head=head;
+      const input=document.createElement('textarea');
+      document.body.append(input);input.focus();
+      await TaskareVault.sync();
+      await TaskareVault.sync();
+      const state=[alerts.length,syncStatus,db.peopleProfiles.Demo.nick];
+      input.blur();input.remove();
+      return state;
+    },update);
+    assert.deepEqual(busy,[0,'editing','first']);
+    await phone.waitForFunction(()=>syncStatus==='synced' && db.peopleProfiles.Demo.nick==='PC');
+    const parallel=await pc.evaluate(async()=>{
+      db.peopleProfiles.Demo.nick='second';
+      db.peopleProfiles.Demo._meta.favorite=true;
+      persistLocal();
+      await TaskareVault.sync();
+      return mock.head;
+    });
+    const combined=await phone.evaluate(async head=>{
+      mock.head=head;
+      db.peopleProfiles.Demo.realName='phone';
+      db.peopleProfiles.Demo._meta.pinned=true;
+      persistLocal();
+      await TaskareVault.sync();
+      return [syncStatus,db.peopleProfiles.Demo,alerts.length,mock.head];
+    },parallel);
+    assert.equal(combined[0],'synced');
+    assert.equal(combined[1].realName,'phone');
+    assert.equal(combined[1].nick,'second');
+    assert.deepEqual(combined[1]._meta,{favorite:true,pinned:true});
+    assert.equal(combined[2],0);
+    const clash=await pc.evaluate(async head=>{
+      mock.head=head;
+      await TaskareVault.sync();
+      db.peopleProfiles.Demo.nick='desktop';
+      db.peopleProfiles.Demo.realName='desktop name';
+      persistLocal();
+      await TaskareVault.sync();
+      return mock.head;
+    },combined[3]);
+    assert.deepEqual(await phone.evaluate(async head=>{
+      mock.head=head;
+      db.peopleProfiles.Demo.nick='mobile';
+      db.peopleProfiles.Demo.realName='phone name';
+      persistLocal();
+      const writes=mock.writes;
+      for(let i=0;i<3;i++) await TaskareVault.sync();
+      return [syncStatus,alerts.length,mock.writes-writes];
+    },clash),['review',1,0]);
+    await phone.evaluate(()=>{window.manual=TaskareVault.sync(true);});
+    const submit=phone.locator('#vault-dialog [data-choice=local]');
+    await submit.waitFor();
+    assert.ok(await submit.isDisabled());
+    assert.equal(await phone.locator('.vault-conflict').count(),2);
+    await phone.keyboard.press('Escape');
+    await phone.evaluate(async()=>{await window.manual;window.manual=TaskareVault.sync(true);});
+    await phone.locator('.vault-conflict').filter({hasText:'desktop name'}).locator('input[value=cloud]').check();
+    await phone.locator('.vault-conflict').filter({hasText:'mobile'}).locator('input[value=local]').check();
+    await submit.click();
+    const resolved=await phone.evaluate(async()=>{
+      await window.manual;
+      const writes=mock.writes;
+      await TaskareVault.sync();
+      return [syncStatus,db.peopleProfiles.Demo.nick,db.peopleProfiles.Demo.realName,alerts.length,mock.writes-writes];
+    });
+    assert.deepEqual(resolved,['synced','mobile','desktop name',1,0]);
+    await pc.close();await phone.close();
     const a=await device();
     const first=await a.evaluate(async()=>{
       for(let i=0;i<210;i++){
