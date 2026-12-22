@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v129';
+const APP_VERSION = 'v130';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -4226,12 +4226,22 @@ function renderPeopleBook() {
   const groups = peopleGroups();
 
   const tools = el('div', 'card peoplebook-tools');
-  const style = el('button','cta ghost','着せ替え');
-  style.onclick=()=>ProfilePaper.choose();
-  tools.append(style);
-  const toolHead = el('div', 'peoplebook-tools-head');
-  const countLabel = el('p', 'section-label', `プロフィール帳（${names.length}人）`);
-  toolHead.append(countLabel);
+  const heading = el('div', 'peoplebook-heading');
+  const count = el('p', 'section-label', '登録人数');
+  count.append(el('span','peoplebook-total',names.length+'人'));
+  const actions = el('div','peoplebook-actions');
+  const style = el('button');
+  const bulk = el('button');
+  style.type = bulk.type = 'button';
+  style.innerHTML = ICONS.sparkles;
+  style.append('着せ替え');
+  style.onclick = () => ProfilePaper.choose();
+  bulk.id = 'peoplebook-select';
+  bulk.innerHTML = ICONS.check;
+  bulk.append('選択');
+  actions.append(style,bulk);
+  heading.append(count,actions);
+  tools.append(heading);
   const addWrap = el('div', 'peoplebook-addgroup');
   const groupInput = document.createElement('input');
   groupInput.type = 'text';
@@ -4252,8 +4262,8 @@ function renderPeopleBook() {
   });
   groupInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') addBtn.click(); });
   addWrap.append(groupInput, addBtn);
-  toolHead.append(addWrap);
-  tools.append(toolHead);
+  const filters = el('div','peoplebook-filters');
+  tools.append(filters);
 
   const search = el('label', 'peoplebook-search');
   search.innerHTML = ICONS.search;
@@ -4281,7 +4291,7 @@ function renderPeopleBook() {
     searchInput.focus();
   });
   search.append(clear);
-  tools.append(search);
+  filters.append(search,addWrap);
 
   const groupChips = el('div', 'peoplebook-filter-row');
   const chip = (key, label, icon) => {
@@ -4326,6 +4336,9 @@ function renderPeopleBook() {
 function renderPeopleBookResults(names = allPeopleNames(), groups = peopleGroups()) {
   const body = $('#peoplebook-body');
   if (!body) return;
+  const bulk = $('#peoplebook-select');
+  bulk.disabled = true;
+  bulk.onclick = null;
   const results = $('#peoplebook-results') || body;
   results.textContent = '';
   const card = el('div', 'card peoplebook-card');
@@ -4363,9 +4376,8 @@ function renderPeopleBookResults(names = allPeopleNames(), groups = peopleGroups
     return;
   }
 
-  const bulk=el('button','cta ghost','選択');
-  bulk.onclick=()=>ProfilePaper.bulk(true,entries.map(it=>({id:it.name,label:it.name})));
-  results.append(bulk);
+  bulk.disabled = false;
+  bulk.onclick = () => ProfilePaper.bulk(true, entries.map(it=>({id:it.name,label:it.name})));
   ProfilePaper.decorate(card,db.settings.profilePaper);
   const rowFor = (it) => {
     const { name, prof, meta: pmeta, filled, evCount } = it;
