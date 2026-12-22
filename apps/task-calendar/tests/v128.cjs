@@ -61,6 +61,28 @@ async function workerTest() {
       db.anniversaries=['a','b'].map(id=>({id,title:id,date:k,repeat:'yearly'}));
       save();setScreen('peoplebook');
     });
+    for(const width of [320,390,1024,1440]) {
+      await page.setViewportSize({width,height:844});
+      await page.evaluate(width=>{
+        db.settings.theme=width===390||width===1440?'dark':'light';
+        db.settings.palette=db.settings.theme==='dark'?'velvet':'';
+        applyTheme();applyPalette();renderAll();
+        const rect=q=>document.querySelector(q).getBoundingClientRect();
+        const select=rect('#peoplebook-select'), first=rect('.peoplebook-row');
+        const tools=rect('.peoplebook-tools'),actions=rect('.peoplebook-actions');
+        if(rect('.peoplebook-card').top<tools.bottom+10 || select.height<44 || select.bottom+10>first.top || actions.right>tools.right || tools.right>width ||
+          rect('.peoplebook-actions button').right>=select.left) throw Error('profile layout '+width);
+      },width);
+      if(process.env.TASKARE_LAYOUT) await page.screenshot({path:process.env.TASKARE_LAYOUT+width+'.png'});
+    }
+    await page.setViewportSize({width:390,height:844});
+    await page.locator('#peoplebook-search').fill('no-match-9999');
+    assert.ok(await page.locator('#peoplebook-select').isDisabled());
+    await page.locator('#peoplebook-search').fill('A');
+    await page.locator('#peoplebook-select').click();
+    assert.equal(await page.locator('.paper-list input').count(),1);
+    await page.keyboard.press('Escape');
+    await page.locator('#peoplebook-search').fill('');
     await page.getByRole('button',{name:'着せ替え',exact:true}).click();
     assert.equal(await page.locator('.paper-option').count(),7);
     await page.locator('.paper-option[value=soda]').click();
