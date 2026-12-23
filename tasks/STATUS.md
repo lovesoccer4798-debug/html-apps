@@ -4,7 +4,8 @@
 > どのAI・どのセッションでも、作業を終えるときに必ず更新すること（`AGENTS.md` 参照）。
 > 詳細は書かない — このファイルは薄い索引に保ち、詳細は各タスクファイルの作業ログに書く。
 
-- **最終更新**: 2026-12-22
+- **最終更新**: 2026-12-23
+- **TaskARE v131**　[表示整理・振り返り・人物検索](../apps/task-calendar/specs/task-calendar-personal-start.md)。隔離検証済み。公開・実機・本番権限は未確認。試用拡大前に共有権限を要確認。
 - **TaskARE v130**　[プロフ帳の操作欄](../apps/task-calendar/specs/task-calendar-people.md)。スマホ・PC幅で選択と名前一覧の分離を確認。実機と公開は未確認。
 - **TaskARE v129**　[プロフ編集時の同期確認](../docs/adr/20261222-task-calendar-profile-review.md)。通知の反復を再現し、分割保存と2端末の編集を隔離検証。公開と実機確認は未実施。
 - **TaskARE v128**　原点ノートの保護、[日記の本文保存](../docs/adr/20261222-task-calendar-diary-archive.md)、プロフ帳と一括整理を隔離検証。実機と本番Workerの更新・確認は未実施。

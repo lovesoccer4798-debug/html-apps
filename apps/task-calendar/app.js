@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v130';
+const APP_VERSION = 'v131';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -263,9 +263,13 @@ function defaultDb() {
   return { tasks: [], events: [], originNotes: [], notes: {}, routines: [], goals: {}, sleep: {}, dayLogs: {}, calendars: [{ id: 'c-default', name: 'マイカレンダー', color: 'green', order: 0 }], boards: [], boardItems: [], sharedJoined: [], sharedCache: {}, people: [], peopleProfiles: {}, anniversaries: [], annivFolders: [], colorRules: [], packages: [], periodNotes: {}, settings: { theme: 'auto', accent: 'green', font: 'gothic', monthStyle: 'dots', fontSize: 'large', calendarFilter: 'all', sleepMode: 'evening', zoomLock: true, timerNotify: false, styleVariant: 'round', monthEdge: false, stickyHeader: true, monthHideRoutines: false, invertEvents: false, monthChipCenter: false, startView: 'day', timerStyle: '', mirrorShared: false, notePrivDefault: 'open', appIcon: 'default', memShowInCal: {}, userName: '', senderName: '', peopleGroups: [], notion: { url: '', secret: '', dbId: '', on: false } }, running: null };
 }
 
+let offerSetup = false;
 function loadDb() {
   const data = TaskareVault.load();
   if (data) return { ...defaultDb(), ...data, settings:{...defaultDb().settings,...data.settings} };
+  try {
+    offerSetup = TaskareVault.ok() && !location.search && !location.hash && !localStorage.getItem('taskare-arranged');
+  } catch { offerSetup = false; }
   const fresh = defaultDb();
   fresh.settings.hidden = { ...PRESET_DEFAULT };
   return fresh;
@@ -2610,6 +2614,8 @@ $('#origin-add').innerHTML = ICONS.plus;
 $('#origin-add').addEventListener('click', () => editOrigin());
 $('#origin-back').innerHTML = ICONS.chevronLeft;
 $('#origin-back').addEventListener('click', () => setScreen(ui.originPrevious || 'cal'));
+$('#side-arrange').onclick = () => { closeSidebar(); openArrange(); };
+$('#settings-arrange').onclick = openArrange;
 $('#side-origin .origin-menu-icon').innerHTML = ICONS.heart;
 $('#side-origin').addEventListener('click', () => { closeSidebar(); openOrigin(); });
 
@@ -2694,6 +2700,8 @@ const HELP_FAQ = [
   ]],
   ['基本の使い方', [
     { q: 'タスクと予定の違いは？', a: 'タスクはチェックで「完了」にできるやること。予定は時間指定や終日で登録できる出来事です。', more: 'タスクには所要時間を入れてタイマーで実行できます。予定は終了日を入れると、旅行など複数日にまたぐ帯で表示できます。' },
+    { q: '使いたい機能だけを表示するには？', a: '左上メニューの「表示を整理する」か、設定 → 見た目・表示 → 起動時に開く画面から、希望する毎日と起動画面を選びます。', more: '適用前に表示の変更を確認できます。隠した機能の記録は残り、設定 → 表示する項目で戻せます。' },
+    { q: '「誰と」で漢字の名前を探すには？', a: 'プロフの編集でふりがなを登録し、「誰と」にひらがなを2文字以上入力します。本名の姓と名を空白で区切ると候補に姓が出ます。', more: '同じ呼び方の人は別々の登録名にして、呼び方を同じにします。姓は「候補に添える姓」でも指定できます。' },
     { q: '5つのビュー（日・週・時間・月・年）の使い分けは？', a: '「日」は今日に集中、「週」は1週間の消化、「時間」は時間割で空きを見る、「月」は全体、「年」はざっくり。上のタブで切り替えます。', more: '使わないビューは設定 →「見た目・表示」→「表示する項目」で隠せます（データは消えません）。' },
     { q: 'タイマーの使い方は？', a: 'タスクの▶から集中タイマーを開けます。所要時間がなくても、時間を選ぶかカウントアップで計れます。完了すると、実際にかかった時間で開始・終了時刻を自動で記録します。', more: '同時に動かせるタイマーは1つ。アプリを閉じても続き、開き直すと残り時間が復元されます。' },
     { q: 'サブ項目（詳細）って何？', a: '大きなタスクの中に小さな項目をぶら下げられます。例：「読書」の中に本の名前。作成・編集画面で追加でき、チェックで1つずつ完了できます。', more: 'サブ項目はNotion連携にも反映されます（メモ欄に「【タスク名｜詳細】」の形で）。' },
@@ -2933,6 +2941,15 @@ function appendDayRecords(body, key) {
 
 function renderDay(body) {
   const key = toKey(ui.cursor);
+  if (offerSetup && key === todayKey() && !db.settings.syncUser && !db.events.length && !db.tasks.length) {
+    const intro = el('div', 'card arrange-note');
+    const begin = el('button', 'arrange-btn', '質問に答えて表示を整理する');
+    const skip = el('button', 'who-chip', '今はこのまま');
+    begin.onclick = openArrange;
+    skip.onclick = () => { dismissArrange(); intro.remove(); };
+    intro.append(el('strong', '', 'どんな毎日を送りたいですか？'), begin, skip);
+    body.append(intro);
+  }
   if (key === todayKey()) {
     const due = TaskareReminders.due(db.anniversaries, key);
     if (due.length) body.append(el('p', 'reminder-today', due.map((a) => `${a.title}：${a.days ? `あと${a.days}日` : '今日'}`).join(' / ')));
@@ -3813,6 +3830,19 @@ function renderInsights() {
   const rate = total ? Math.round((done / total) * 100) : null;
   const periodLabel = periodRangeLabel(period, offset);
   const isNow = offset === 0;
+  const elapsedKeys = keys.filter(k => k <= tKey);
+  const kept = perDay.filter(d => d.key <= tKey && d.done);
+  const together = Object.entries(peopleCountsInPeriod(elapsedKeys)).sort((a,b) => b[1] - a[1]);
+  if (kept.length || together.length) {
+    const note = el('div', 'card arrange-note recap');
+    note.append(el('strong', '', 'この期間に重ねたこと'));
+    if (kept.length) note.append(el('p', '', kept.length + '日間で、' + kept.reduce((sum,d) => sum + d.done, 0) + '件のタスクを完了。小さな約束も、ひとつずつ守れました。'));
+    if (together.length) {
+      note.append(el('p', '', together.slice(0,3).map(([name,n]) => name + 'さんと' + n + '回').join('、') + 'の予定がありました。'),
+        el('small', 'hint', '今日までの単発予定の「誰と」から集計'));
+    }
+    body.append(note);
+  }
 
   const stats = el('div', 'stats-row');
   const c1 = el('div', 'stat-card deep');
@@ -3897,7 +3927,7 @@ function renderInsights() {
   body.append(doneCard);
 
   // よく会った人（期間内・2回以上・回数つき）→ タップでその人のページへ
-  renderPeopleSection(body, keys, periodLabel);
+  renderPeopleSection(body, elapsedKeys, periodLabel);
 
   // 「1年前の今日」— 過去のひとことをそっと思い出す（ビジョンボード仕様・今の期間のときだけ）
   const mem = isNow && [[365, '1年前'], [182, '半年前'], [30, '1ヶ月前']]
@@ -3972,7 +4002,9 @@ const PROFILE_TYPES = [
 ];
 const PROFILE_FIELDS = [
   { key: 'nick', label: '呼び方（ニックネーム）', ph: '例：むらやん' },
-  { key: 'realName', label: '本名（任意）', ph: '例：村上 陽太' },
+  { key: 'realName', label: '本名（任意）', ph: '例：村上 陽太（姓と名の間に空白）' },
+  { key: 'furigana', label: 'ふりがな（誰との検索用）', ph: '例：むらかみ ようた' },
+  { key: 'surname', label: '候補に添える姓（任意）', ph: '本名を空白で区切ると自動表示' },
   { key: 'relation', label: '関係性', ph: '例：大学の友だち・同僚・家族' },
   { key: 'birthday', label: '誕生日', ph: '例：2001/12/18（年を入れると年齢を自動計算）' },
   ...PROFILE_TYPES,
@@ -4067,11 +4099,11 @@ function profileFilled(name) {
 }
 function peopleCountsInPeriod(keys) {
   const set = new Set(keys);
-  const counts = {};
+  const counts = Object.create(null);
   for (const e of db.events) {
     const day = e.repeat ? null : e.date;
     if (!day || !set.has(day)) continue;
-    for (const n of (e.who || [])) counts[n] = (counts[n] || 0) + 1;
+    for (const n of new Set(e.who || [])) counts[n] = (counts[n] || 0) + 1;
   }
   return counts;
 }
@@ -4214,7 +4246,7 @@ function kanaBucket(name) {
 function peopleSearchText(name, prof, groups) {
   const links = prof._links || {};
   const guest = (Array.isArray(prof._guestbook) ? prof._guestbook : []).flatMap((r) => Object.values(r.answers || {}));
-  return [name, prof.realName, prof.nick, prof.relation, prof.birthday, prof.age, prof.personality, prof.likes, prof.met, prof.next, prof.memory, ...Object.values(links), ...guest, ...(groups || [])]
+  return [name, prof.realName, prof.furigana, prof.surname, prof.nick, prof.relation, prof.birthday, prof.age, prof.personality, prof.likes, prof.met, prof.next, prof.memory, ...Object.values(links), ...guest, ...(groups || [])]
     .join(' ')
     .toLowerCase();
 }
@@ -4355,7 +4387,7 @@ function renderPeopleBookResults(names = allPeopleNames(), groups = peopleGroups
     const itemGroups = Array.isArray(meta.groups) ? meta.groups : [];
     const filled = profileFilled(name).length;
     const evCount = personEventList(name).length;
-    return { name, prof, meta, groups: itemGroups, filled, evCount, kana: kanaBucket(name), search: peopleSearchText(name, prof, itemGroups) };
+    return { name, prof, meta, groups: itemGroups, filled, evCount, kana: kanaBucket(prof.furigana || name), search: peopleSearchText(name, prof, itemGroups) };
   }).filter((it) => {
     if (query && !it.search.includes(query)) return false;
     if (ui.peopleGroup === 'favorite' && !it.meta.favorite) return false;
@@ -4435,7 +4467,7 @@ function renderPeopleSection(container, keys, periodLabel) {
   const list = Object.entries(counts).filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]);
   if (!list.length) return;
   const card = el('div', 'card chart-card');
-  card.append(el('p', 'section-label', `${periodLabel}よく会った人`));
+  card.append(el('p', 'section-label', `${periodLabel}に一緒の予定があった人（単発予定）`));
   for (const [name, c] of list) {
     const row = el('button', 'person-row');
     row.type = 'button';
@@ -4967,7 +4999,7 @@ function renderPeopleCard() {
    全項目はそのまま（IDやハンドラは維持）。既定は全部たたんだ状態＝短い一覧＋秘匿情報は一段奥に。 */
 let settingsAccordionDone = false;
 const SETTINGS_CATS = [
-  ['見た目・表示', ['デザイン・着せ替え', 'タイマーのデザイン', '文字サイズ', '画面', '表示する項目', '月の予定のフチ・色分け（自分の画面だけ）']],
+  ['見た目・表示', ['デザイン・着せ替え', 'タイマーのデザイン', '文字サイズ', '画面', '起動時に開く画面', '表示する項目', '月の予定のフチ・色分け（自分の画面だけ）']],
   ['カレンダー', ['マイカレンダー', 'よく会う人', '天気', 'スケジュール調整の定型文']],
   ['記録・通知', ['睡眠の記録', '日々の記録', 'タイマー終了の通知', '大切な日の通知']],
   ['連携・同期', ['アカウントと同期', '共有カレンダー', '思い出シェアカレンダー', 'Googleカレンダー連携', 'Notion連携']],
@@ -5797,16 +5829,17 @@ function openSheet(mode, { item = null, dateKey = null, time = null, timeEnd = n
 function buildWhoChips(selected) {
   const wrap = $('#f-who-chips');
   wrap.textContent = '';
-  for (const name of db.people) {
-    const b = el('button', `who-chip${selected.includes(name) ? ' is-on' : ''}`, name);
+  const listed = new Set([...db.people, ...selected.filter(n => db.peopleProfiles?.[n] && !db.peopleProfiles[n]._removed)]);
+  for (const name of listed) {
+    const b = el('button', `who-chip${selected.includes(name) ? ' is-on' : ''}`, whoLabel(name));
     b.type = 'button';
     b.dataset.name = name;
     b.addEventListener('click', () => b.classList.toggle('is-on'));
     wrap.append(b);
   }
-  wrap.hidden = !db.people.length;
+  wrap.hidden = !listed.size;
   // リストにない名前は自由入力欄へ
-  $('#f-who').value = selected.filter((n) => !db.people.includes(n)).join('、');
+  $('#f-who').value = selected.filter((n) => !listed.has(n)).join('、');
   $('#f-who-suggest').textContent = '';
 }
 
@@ -5849,9 +5882,30 @@ $('#f-sub-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { 
 
 /* 自由入力の名前補完: よく会う人＋過去の予定に登場した名前から候補を出す */
 function whoNameUniverse() {
-  const s = new Set(db.people);
-  for (const e of db.events) (e.who || []).forEach((n) => s.add(n));
-  return [...s];
+  const names = new Set(allPeopleNames());
+  for (const task of db.tasks) for (const n of task.who || []) if (n) names.add(n);
+  return [...names].filter(n => !db.peopleProfiles?.[n]?._removed);
+}
+function whoLabel(name) {
+  const p = db.peopleProfiles?.[name] || {};
+  const parts = (p.realName || '').trim().split(/\s+/);
+  const surname = (p.surname || '').trim() || (parts.length > 1 ? parts[0] : '');
+  const nick = (p.nick || '').trim();
+  return surname ? (nick || name) + '（' + surname + '）' : nick && nick !== name ? nick + '（' + name + '）' : name;
+}
+function whoMatches(name, fragment) {
+  const p = db.peopleProfiles?.[name] || {};
+  const q = fragment.normalize('NFKC').toLowerCase();
+  const words = [name,p.nick,p.realName,p.surname].filter(Boolean);
+  const split = s => s.trim().normalize('NFKC').toLowerCase().split(/\s+/);
+  if (/^[ぁ-ゖ]$/.test(q)) return words.some(w => split(w).some(x => x.startsWith(q)));
+  const kana = s => s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0)-96));
+  if (q.length >= 2 && p.furigana) words.push(p.furigana);
+  const prefix = kana(q.replace(/\s+/g,''));
+  return !!prefix && words.some(w => {
+    const parts = split(w);
+    return [parts.join(''), ...parts].some(x => kana(x).startsWith(prefix));
+  });
 }
 $('#f-who').addEventListener('input', () => {
   const input = $('#f-who');
@@ -5865,13 +5919,24 @@ $('#f-who').addEventListener('input', () => {
     ...[...document.querySelectorAll('#f-who-chips .who-chip.is-on')].map((b) => b.dataset.name),
   ];
   const cands = whoNameUniverse()
-    .filter((n) => n.toLowerCase().includes(frag.toLowerCase()) && n !== frag && !already.includes(n))
-    .slice(0, 5);
+    .filter(n => !already.includes(n) && whoMatches(n, frag));
   for (const n of cands) {
-    const b = el('button', 'who-chip who-suggest', n);
+    const b = el('button', 'who-chip who-suggest', whoLabel(n));
+    b.dataset.name = n;
     b.type = 'button';
     b.addEventListener('click', () => {
-      parts[parts.length - 1] = n;
+      const wrap = $('#f-who-chips');
+      let chip = [...wrap.children].find(node => node.dataset.name === n);
+      if (!chip) {
+        chip = el('button','who-chip',whoLabel(n));
+        chip.type = 'button';
+        chip.dataset.name = n;
+        chip.onclick = () => chip.classList.toggle('is-on');
+        wrap.append(chip);
+        wrap.hidden = false;
+      }
+      chip.classList.add('is-on');
+      parts.pop();
       input.value = parts.map((s) => s.trim()).filter(Boolean).join('、');
       box.textContent = '';
       input.focus();
@@ -9341,6 +9406,90 @@ function currentPresetId() {
   for (let i = 0; i < favs.length; i += 1) { if (favs[i] && hiddenSig(favs[i].hidden) === cur) return `fav${i}`; }
   return 'custom';
 }
+function dismissArrange() {
+  offerSetup = false;
+  try { localStorage.setItem('taskare-arranged', '1'); } catch { /* Session only. */ }
+}
+
+function openArrange() {
+  const { body, close } = openUtilityDialog('表示を整理する');
+  const goals = [
+    ['小さな習慣を続けたい', ['nav:routines','nav:tasks']],
+    ['予定とやることを整えたい', ['nav:tasks','view:grid']],
+    ['日記で自分を振り返りたい', ['section:daylog']],
+    ['大切な人との時間を残したい', ['nav:people','nav:anniv','nav:memories']],
+    ['生活リズムを整えたい', ['section:sleep']],
+    ['お金の流れを知りたい', ['nav:ledger']],
+  ];
+  const fields = [...HIDE_NAVS.map(([k,v]) => ['nav:'+k,v]), ['view:grid','時間ビュー'],
+    ...hideSections().map(([k,v]) => ['section:'+k,v])];
+  const group = el('fieldset','arrange-options');
+  group.append(el('legend','','どんな毎日を送りたいですか？（複数可）'));
+  const options = goals.map(([title,keys]) => {
+    const label = el('label');
+    const input = el('input');
+    input.type = 'checkbox';
+    label.append(input, title);
+    group.append(label);
+    return { input, keys };
+  });
+  const views = el('fieldset','arrange-options arrange-views');
+  views.append(el('legend','','最初に開く画面は？'));
+  for (const [value,label] of [['day','今日'],['week','週'],['month','月']]) {
+    const item = el('label');
+    const radio = el('input');
+    radio.type = 'radio';
+    radio.name = 'arrange-view';
+    radio.value = value;
+    radio.checked = value === (['week','month'].includes(db.settings.startView) ? db.settings.startView : 'day');
+    item.append(radio,label);
+    views.append(item);
+  }
+  const preview = el('p','arrange-preview');
+  preview.setAttribute('aria-live','polite');
+  const apply = el('button','arrange-btn','この表示で始める');
+  const plan = () => {
+    const chosen = options.filter(o => o.input.checked);
+    const show = new Set(['nav:insights', ...chosen.flatMap(o => o.keys)]);
+    const hidden = { ...db.settings.hidden };
+    for (const [key] of fields) {
+      if (show.has(key)) delete hidden[key]; else hidden[key] = true;
+    }
+    const startView = views.querySelector(':checked').value;
+    if (startView === 'week') delete hidden['view:week'];
+    return { hidden, startView, chosen, show };
+  };
+  function refresh() {
+    const {chosen,show} = plan();
+    apply.disabled = !chosen.length;
+    const available = fields.filter(([key]) => key !== 'nav:memories' || memCodes().length);
+    const labels = available.filter(([key]) => show.has(key)).map(([,v]) => v);
+    const removed = available.filter(([key]) => !show.has(key) && !db.settings.hidden?.[key]).map(([,v]) => v);
+    preview.textContent = chosen.length ? '今日・カレンダーに加えて表示するもの　' + labels.join('、') + (removed.length ? '。非表示になるもの　' + removed.join('、') : '') : 'ひとつ選ぶと、表示する機能を確認できます。';
+  }
+  body.append(group,views,preview,el('p','hint','選ばなかった機能の記録も残ります。設定でいつでも再表示できます。同期中は他の端末にも表示設定が反映されます。'),apply);
+  body.onchange = refresh;
+  refresh();
+  apply.onclick = () => {
+    const {hidden,startView} = plan();
+    const settings = {...db.settings,hidden,startView};
+    const updatedAt = Date.now();
+    if (!TaskareVault.ok() || !TaskareVault.store({...db,settings,updatedAt})) {
+      preview.textContent = '保存できませんでした。表示は変更していません。';
+      return;
+    }
+    Object.assign(db,{settings,updatedAt});
+    dismissArrange();
+    close();
+    ui.screen = 'cal';
+    ui.view = startView;
+    ui.cursor = new Date();
+    ui.selectedKey = todayKey();
+    renderAll();
+    scheduleCloudPush();
+  };
+}
+
 function applyHiddenPreset(map) {
   db.settings.hidden = { ...(map || {}) };
   save();

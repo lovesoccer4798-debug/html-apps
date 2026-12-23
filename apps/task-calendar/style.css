@@ -1743,7 +1743,7 @@ input, select, textarea { font: inherit; color: inherit; }
   background: var(--tc-surface); color: var(--tc-ink2); border: 1px solid var(--tc-line);
   border-radius: 50%; width: 30px; height: 30px; font-size: 15px; box-shadow: var(--tc-shadow);
 }
-.who-suggest-box { margin-top: 6px; margin-bottom: 0; }
+.who-suggest-box { max-height: 30dvh; overflow-y: auto; margin-top: 6px; margin-bottom: 0; }
 .who-chip.who-suggest { border-style: dashed; color: var(--tc-ink); }
 .tl-row.is-gcal .tl-rail::after { background: transparent; border-color: var(--tc-sat); }
 
@@ -3595,3 +3595,18 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
   padding: 8px 15px; border-radius: 18px; font-size: 13px; font-weight: 700; white-space: nowrap;
   color: var(--tc-surface); background: var(--tc-ink); z-index: 65; pointer-events: none;
 }
+
+.arrange-note { display: grid; gap: 8px; padding: 16px; margin-bottom: 14px; overflow-wrap: anywhere; }
+.arrange-note strong { font-size: 1.05em; }
+.arrange-note .who-chip { justify-self: center; min-height: 40px; }
+.arrange-btn { width: 100%; background: var(--tc-accent); color: var(--tc-accent-ink); border-radius: var(--tc-r-pill); padding: 12px; min-height: 44px; font-weight: 700; }
+.arrange-btn:disabled { opacity: .55; }
+#settings-arrange { margin-bottom: 12px; }
+.arrange-options { border: 0; display: grid; gap: 6px; min-width: 0; }
+.arrange-options legend { font-weight: 700; margin-bottom: 8px; }
+.arrange-options label { display: flex; align-items: center; gap: 8px; padding: 8px 12px; min-height: 44px; border: 1px solid var(--tc-line); border-radius: 14px; }
+.arrange-options input { width: 18px; height: 18px; accent-color: var(--tc-accent); }
+.arrange-options label:has(:checked) { border-color: var(--tc-accent); background: var(--tc-surface2); }
+.arrange-views { grid-template-columns: repeat(3,1fr); }
+.arrange-views label { justify-content: center; padding: 6px; }
+.arrange-preview { border-inline-start: 3px solid var(--tc-accent); padding-inline: 12px; overflow-wrap: anywhere; }
