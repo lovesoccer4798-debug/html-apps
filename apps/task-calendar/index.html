@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css?v=115">
-<link rel="stylesheet" href="style.css?v=134">
+<link rel="stylesheet" href="style.css?v=135">
 <link rel="stylesheet" href="expressive-themes.css?v=121">
 <link rel="stylesheet" href="booking.css?v=108">
 <link rel="stylesheet" href="buddy.css?v=120">
@@ -86,6 +86,7 @@
       <div class="date-row">
         <h1><button class="date-title" id="cal-title" aria-label="年月を選ぶ"><span id="cal-title-text"></span><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button></h1>
         <div class="date-nav">
+          <button class="pill-btn tidy-btn" id="month-select" hidden>選択</button>
           <button class="pill-btn tidy-btn" id="tidy-open" hidden>整理</button>
           <button class="iconbtn" id="nav-prev" aria-label="前へ"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
           <button class="pill-btn" id="nav-today">今日</button>
@@ -554,6 +555,7 @@
         </div>
       </div>
       <button type="button" class="opt-row" id="opt-month"><span class="opt-txt">「月」カレンダーにも表示する<span class="opt-sub">オフでも一覧・日/週などには残ります</span></span><span class="opt-toggle"></span></button>
+      <button type="button" class="opt-row" id="opt-solid"><span class="opt-txt">時間指定でも白文字で塗りつぶす<span class="opt-sub">月表示の帯に選択色を使います。繰り返しは全回共通です</span></span><span class="opt-toggle"></span></button>
       <button type="button" class="opt-row" id="opt-pin"><span class="opt-txt">月カレンダーで上に優先表示する<span class="opt-sub">ルーティンの「上に固定」の下、通常の予定より上に出ます</span></span><span class="opt-toggle"></span></button>
       <div id="f-gcal-sync" hidden>
         <label class="f-label">Googleカレンダー連携</label>
@@ -755,6 +757,11 @@
       <input type="text" id="a-title" maxlength="40" placeholder="例：つきあった日・誕生日">
       <label class="f-label" for="a-folder">フォルダ</label>
       <select id="a-folder"></select>
+      <details id="a-links">
+        <summary class="f-label">誰の記念日？（複数選択）</summary>
+        <input type="search" id="a-find" placeholder="名前で検索" aria-label="プロフを検索">
+        <div id="a-people" class="ms-list"></div>
+      </details>
       <label class="f-label" for="a-memo">メモ</label>
       <textarea id="a-memo" rows="3" maxlength="5000" placeholder="大切にしたい理由、やりたいこと、伝えたいこと"></textarea>
       <label class="f-label">アイコン</label>
@@ -1034,7 +1041,7 @@
 <script src="voice.js?v=132"></script>
 <script src="buddy.js?v=132"></script>
 <script src="vendor/readings.js?v=115"></script>
-<script src="event-tools.js?v=134"></script>
+<script src="event-tools.js?v=135"></script>
 <script src="profile-paper.js?v=128"></script>
 <script src="profile-avatar.js?v=119"></script>
 <script src="focus-scenes.js?v=126"></script>
@@ -1042,7 +1049,8 @@
 <script src="vault.js?v=132"></script>
 <script src="starlight.js?v=132"></script>
 <script src="local-tools.js?v=133"></script>
-<script src="app.js?v=134"></script>
+<script src="month-select.js?v=135"></script>
+<script src="app.js?v=135"></script>
 <script src="wardrobe.js?v=126"></script>
 <script src="friend-poll.js?v=120"></script>
 </body>

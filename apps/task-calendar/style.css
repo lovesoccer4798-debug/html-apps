@@ -3642,3 +3642,21 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 #copy-fields label { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 7px 9px; cursor: pointer; border: 1px solid var(--tc-line); border-radius: 12px; background: var(--tc-surface); overflow-wrap: anywhere; }
 #copy-fields label:has(:checked) { border-color: var(--tc-accent); background: var(--tc-accent-soft); }
 #copy-fields input { width: 17px; height: 17px; flex: none; accent-color: var(--tc-accent); }
+
+/* Month selection and linked anniversaries */
+.month-picker { grid-template-columns:minmax(0,1fr); gap:12px; }
+.ms-range { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; font-size:13px; }
+.ms-range input, #a-find { display:block; box-sizing:border-box; width:100%; min-width:0; padding:8px; margin-top:5px; font:inherit; color:var(--tc-ink); background:var(--tc-surface); border:1px solid var(--tc-line); border-radius:10px; }
+.ms-actions, .ms-row { display:flex; align-items:center; gap:10px; justify-content:space-between; overflow-wrap:anywhere; }
+.ms-actions:empty { display:none; }
+.ms-actions button { flex:none; }
+.ms-list { max-height:35dvh; overflow:auto; overscroll-behavior:contain; }
+.ms-row { width:100%; box-sizing:border-box; padding:11px 8px; min-height:46px; color:var(--tc-ink); background:transparent; font:inherit; text-align:left; border:0; border-bottom:1px solid var(--tc-line); cursor:pointer; }
+.ms-row small { display:block; color:var(--tc-ink3); font-size:12px; }
+button.ms-row small { flex:none; }
+label.ms-row { justify-content:flex-start; }
+.ms-row input[type=checkbox] { flex:none; width:19px; height:19px; padding:0; accent-color:var(--tc-accent); }
+.ms-row:has(:checked) { background:var(--tc-accent-soft); border-radius:10px; }
+#a-links summary { cursor:pointer; overflow-wrap:anywhere; }
+#a-people { max-height:24dvh; }
+.anniv-person { margin:5px 5px 0 0; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
