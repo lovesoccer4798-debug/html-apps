@@ -3660,3 +3660,10 @@ label.ms-row { justify-content:flex-start; }
 #a-links summary { cursor:pointer; overflow-wrap:anywhere; }
 #a-people { max-height:24dvh; }
 .anniv-person { margin:5px 5px 0 0; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+
+.google-review select { min-width:0; width:100%; min-height:44px; padding:8px; border:1px solid var(--tc-line); color:var(--tc-ink); background:var(--tc-surface); border-radius:10px; font-size:16px; }
+.google-review .ms-range { grid-template-columns:minmax(0,3fr) minmax(0,2fr); align-items:end; }
+.google-review .ms-range input { font-size:16px; min-height:44px; margin:0; }
+.google-results { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+.google-results:empty { display:none; }
+.google-review:has(option[value="remove"]:checked) .google-results .cta { background:#ad2844; color:white; }

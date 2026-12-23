@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v135';
+const APP_VERSION = 'v136';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -2757,7 +2757,8 @@ const HELP_FAQ = [
   ]],
   ['連携（Google・Notion）', [
     { q: 'Googleカレンダーと連携できる？', a: 'できます。設定 →「連携・同期」→「Googleカレンダー連携」から。予定の読み込み・書き込み、Google Meetの自動発行に対応します。', more: '「その場連携」はすぐ使えますが約1時間で切れます。「常時連携」にすると自動更新で切れにくくなります（無料のCloudflare Worker設定が必要）。' },
-    { q: 'Googleに送られるのはどれ？くりかえしも送られる？', a: '「これをGoogleカレンダーにも登録する」をオンにした単発の予定・タスクだけです。毎日・毎週などのくりかえしは対象外で、オンにしても送られません。', more: 'タスクもGoogle側では「予定」として入ります。設定 → Googleカレンダー連携の「新しい予定・タスクを、はじめからGoogleにも登録する」をオンにすると、追加画面のスイッチが最初からオンになります（1件ずつオフにもできます）。' },
+    { q: 'コピーした予定もまとめてGoogleに送りたい', a: '設定 → Googleカレンダー連携 →「未登録の予定を確認・Google側を整理」で開始日と期間を選び、照合します。同じ日・同じ名前の予定を除いた候補から選んで送れます。', more: '「Google側だけ削除」は、自分が作成・主催した招待なしの通常の単発予定が対象。TaskAREには残ります。Google側の削除はここから取り消せません。' },
+    { q: 'Googleに送られるのはどれ？くりかえしも送られる？', a: '個別連携をオンにした単発の予定・タスクと、設定の照合画面で選んだ単発の予定です。毎日・毎週などのくりかえしは対象外で、オンにしても送られません。', more: 'タスクもGoogle側では「予定」として入ります。設定 → Googleカレンダー連携の「新しい予定・タスクを、はじめからGoogleにも登録する」をオンにすると、追加画面のスイッチが最初からオンになります（1件ずつオフにもできます）。' },
     { q: '日をまたぐ予定はGoogleでも1本になる？', a: 'なります。終了日を入れた終日の予定は、Googleでも開始日〜終了日の1本の帯で入ります。時刻つきで終了が開始より前のとき（22:00〜01:00 など）は、翌日の終了として入ります。', more: '時刻を決めた予定・タスクは、Googleにもまったく同じ時刻で入ります。開始時刻だけのときは開始〜1時間後になります（タイマーの「所要時間」は使いません）。' },
     { q: 'Googleに送られないものは？', a: '日記・詳細（サブ項目）・リンク・色・カレンダーの分類・完了状態は送られません。タイトル・場所・メモ・誰と、は送られます（メモと誰とはGoogleの「説明」に入ります）。', more: 'Google側で予定を消したり変えたりしても、アプリには戻ってきません（アプリ→Googleの一方通行です）。逆にGoogleの予定はカレンダーに表示されますが、アプリからは編集・削除できません。' },
     { q: 'Notionの設定なしで日記を使いたい', a: '設定 → Notion連携 → 日記をテキストで書き出す。期間を選ぶと、原文を確認して保存できます。', more: '最初は日記だけです。ひとこと・睡眠・完了件数も選べます。バックアップ全体を外部に渡す必要はありません。' },
@@ -8032,6 +8033,12 @@ function renderGcalCard() {
   const row = el('div', 'sync-row');
   const always = Boolean(g.refresh && gcalWorkerCfg()); // 常時連携（自動更新）モード
   const expired = !gcalToken() && !always;
+  if (!expired) {
+    const review = el('button','cta ghost','未登録の予定を確認・Google側を整理');
+    review.id='google-review-open';
+    review.onclick=GoogleReview.open;
+    wrap.append(review,el('p','hint','開始日から1〜3か月を照合。確認するだけでは追加・削除されません。'));
+  }
   row.append(el('span', 'sync-email', 'Googleカレンダー'));
   row.append(el('span', `sync-state${expired ? '' : ' ok'}`, always ? '常時連携中（自動更新）' : expired ? '接続の期限切れ（再連携してね）' : '連携中'));
   wrap.append(row);
