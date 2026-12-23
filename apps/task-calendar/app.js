@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v134';
+const APP_VERSION = 'v135';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -1484,6 +1484,7 @@ function renderCal() {
 
   if (ui.view !== 'week' && !(ui.view === 'grid' && ui.gridDays > 1)) $('#cal-title').classList.remove('small');
   const tidyBtn = $('#tidy-open'); // 「整理」は今日の「日」ビューだけ（画面を縦に伸ばさない場所に置く）
+  $('#month-select').hidden = ui.view !== 'month' || !!ui.schedMode;
   if (tidyBtn) tidyBtn.hidden = !(ui.view === 'day' && toKey(ui.cursor) === todayKey());
 
   const goalLine = $('#goal-line');
@@ -2723,6 +2724,7 @@ const HELP_FAQ = [
     { q: '1対1の予約と自動案内の違いは？', a: '「リンクを発行」は相手が1つ選んだら確定する予約です。「自動案内リンク」は主催者のGoogle追加連携後、確定した予定の登録とメール案内を行います。', more: '候補だけ伝えたい場合は「定型文をコピー」。友達と複数人で投票する場合は「友達と調整」を使います。' },
   ]],
   ['予定・タスクと振り返り', [
+    { q: '同じ名前の予定をまとめて削除したい', a: '月の「選択」で開始日と終了日を指定し、予定名を検索。タイトルを選び、消す日だけチェックするか「全選択」を押します。日付と件数を確認して削除し、直後は「元に戻す」で取り消せます。', more: '繰り返しは選んだ回だけが対象です。複数日予定は開始日で探し、予定全体を削除します。非表示・共有・Google連携・招待・予約は対象外です。' },
     { q: '同じ予定やタスクを複数月にコピーしたい', a: '対象の詳細 →「複数月にコピー」で、カレンダーの日付を選ぶか、期間と曜日を指定します。「一緒にコピーする項目」で、時刻・場所・メモ・月の優先表示などを選び、件数を確認して反映します。「名前だけ」で全項目を外せます。', more: '曜日指定は今日以降が対象です。タスクは未完了で追加されます。' },
     { q: '入力中に過去の名前を候補に出すには？', a: '予定やタスクのタイトルに、以前使った名前の読みをひらがなで3文字以上入力します。候補を押すと、タイトルのほか空いている時刻・場所・誰とを補えます。日付は変わりません。' },
     { q: '月の時間指定だけ色文字にしたい', a: '月の「予定表」「TimeTree風」で使えます。設定 → 見た目・表示 → 月の予定のフチ・色分けで「時間指定は色文字と薄い背景」を選びます。', more: '終日は白文字と塗りつぶしです。「予定の色を反転」とは切り替えて使います。' },
@@ -3398,15 +3400,19 @@ function renderMonth(body) {
         // 複数日予定は、開始日と各週の月曜だけ名前を出し、中日は帯だけにして横に繋がって見えるように
         const isMidOrEnd = it.span && !it.span.isStart && !isMon;
         const label = isMidOrEnd ? '' : it.title;
-        const invert = db.settings.invertEvents && it.kind === 'event'; // 予定は色を反転（フチ＋薄塗り）でタスクと見分ける
+        const timed = it.span ? timeOn(it.ref,it.ref.date) : it.time;
+        const solid = timed && it.ref.solidTimed;
+        const invert = !solid && db.settings.invertEvents && it.kind === 'event'; // 予定は色を反転（フチ＋薄塗り）でタスクと見分ける
         const chip = el('span', `mo-chip${it.done ? ' is-done' : ''}${it.kind === 'event' && !it.ref.color ? ' is-event-chip' : ''}${it.span ? ' mo-chip-span' : ''}${invert ? ' mo-chip-invert' : ''}`, label);
         const cc = itemColor(it);
         if (cc) {
           if (invert) { chip.style.background = 'transparent'; chip.style.color = cc; chip.style.borderColor = cc; }
           else chip.style.background = cc;
         }
-        const timed = it.span ? timeOn(it.ref,it.ref.date) : it.time;
-        if (timed && tintTimedItems()) {
+        if (solid) {
+          chip.style.color = '#fff';
+          chip.style.background = cc || (it.kind === 'event' ? 'var(--tc-ink3)' : 'var(--tc-accent)');
+        } else if (timed && tintTimedItems()) {
           const color = cc || (it.kind === 'event' ? 'var(--tc-ink3)' : 'var(--tc-accent)');
           chip.style.color = color;
           chip.style.background = `color-mix(in srgb, ${color} 15%, var(--tc-surface))`;
@@ -4497,6 +4503,20 @@ function personProfile(name) {
   db.peopleProfiles[name] = db.peopleProfiles[name] || {};
   return db.peopleProfiles[name];
 }
+function refreshPersonAnniversaries() {
+  const card = $('#person-anniversaries');
+  if (!card || ui.screen !== 'person') return;
+  const linked = db.anniversaries.filter(a=>a.people?.includes(ui.personName));
+  card.hidden = !linked.length;
+  card.replaceChildren(el('p','section-label','記念日'));
+  for (const a of linked) {
+    const button = el('button','ms-row',a.title);
+    button.append(el('small','',a.date+' ›'));
+    button.onclick=()=>openAnnivSheet(a);
+    card.append(button);
+  }
+}
+
 function renderPerson() {
   const name = ui.personName;
   if (!name) { setScreen('insights'); return; }
@@ -4509,6 +4529,10 @@ function renderPerson() {
   const sheet=ui.personEdit ? buildProfileEdit(name, prof) : buildProfileView(name, prof);
   ProfilePaper.decorate(sheet,db.settings.profilePaper);
   body.append(sheet);
+  const dates = el('div','card');
+  dates.id = 'person-anniversaries';
+  body.append(dates);
+  refreshPersonAnniversaries();
 
   // 一緒の予定（思い出）
   const evs = personEventList(name);
@@ -5768,6 +5792,7 @@ function openSheet(mode, { item = null, dateKey = null, time = null, timeEnd = n
     setOpt('#opt-push', Boolean(r.pushGoogle || r.gcalId));
     setOpt('#opt-meet', false);
     setOpt('#opt-month', !r.hideMonth);
+    setOpt('#opt-solid', Boolean(r.solidTimed));
     setOpt('#opt-pin', Boolean(r.pin));
     $('#f-invite').value = (r.attendees || []).join('、');
     $('#f-invite-note').value = r.inviteNote || '';
@@ -5791,6 +5816,7 @@ function openSheet(mode, { item = null, dateKey = null, time = null, timeEnd = n
     setOpt('#opt-push', Boolean(db.settings.gcalAutoPush) && gcalCanWrite()); // 設定ONなら最初からチェック済み
     setOpt('#opt-meet', false);
     setOpt('#opt-month', true);
+    setOpt('#opt-solid', false);
     setOpt('#opt-pin', false);
     $('#f-invite').value = '';
     $('#f-invite-note').value = '';
@@ -6010,6 +6036,7 @@ $('#opt-push').addEventListener('click', () => {
   if (!getOpt('#opt-push')) setOpt('#opt-meet', false); // 登録オフならMeetもオフ
 });
 $('#opt-month').addEventListener('click', () => setOpt('#opt-month', !getOpt('#opt-month')));
+$('#opt-solid').addEventListener('click', () => setOpt('#opt-solid', !getOpt('#opt-solid')));
 $('#opt-pin').addEventListener('click', () => setOpt('#opt-pin', !getOpt('#opt-pin')));
 $('#opt-meet').addEventListener('click', () => {
   const on = !getOpt('#opt-meet');
@@ -6063,6 +6090,7 @@ $('#sheet-form').addEventListener('submit', (e) => {
   const color = $('#f-colors .accent-swatch.is-active')?.dataset.color || null;
   const subs = (ui.sheetSubs || []).map((s) => ({ id: s.id || newId('s'), title: (s.title || '').trim(), done: !!s.done })).filter((s) => s.title);
   const hideMonth = !getOpt('#opt-month'); // 「月」カレンダーに表示しない
+  const solidTimed = getOpt('#opt-solid') || undefined;
   const pinMonth = getOpt('#opt-pin'); // 「月」カレンダーで上に優先表示
   const calSelV = $('#f-cal').value;
   const calendarId = calSelV && calSelV !== 'c-default' ? calSelV : null;
@@ -6074,6 +6102,7 @@ $('#sheet-form').addEventListener('submit', (e) => {
     applyEdit(ui.editing, { title, dateKey, time, minutes, repeat, memo, diary, color, calendarId, timeEnd, place, who, meetUrl, endDate, subs, link });
     if (notePriv && notePriv !== 'open') ui.editing.ref.notePriv = notePriv; else delete ui.editing.ref.notePriv;
     if (hideMonth) ui.editing.ref.hideMonth = true; else delete ui.editing.ref.hideMonth;
+    if (solidTimed) ui.editing.ref.solidTimed = true; else delete ui.editing.ref.solidTimed;
     if (pinMonth) {
       ui.editing.ref.pin = true;
       ui.editing.ref.pinOrder = ui.editing.ref.pinOrder || Date.now();
@@ -6088,7 +6117,7 @@ $('#sheet-form').addEventListener('submit', (e) => {
     }
     if (pushGoogle && gcalCanWrite() && !ui.editing.ref.repeat) syncTarget = { ev: ui.editing.ref, key: ui.editing.ref.date || dateKey, meet: autoMeet && ui.editing.kind === 'event' };
   } else if (ui.sheetType === 'event') {
-    const base = { id: newId('e'), title, time, timeEnd: time ? timeEnd : null, place, who: who.length ? who : null, meetUrl, link: link || undefined, notePriv: notePriv !== 'open' ? notePriv : undefined, memo, diary, subs: subs.length ? subs : undefined, pushGoogle, attendees: attendees.length ? attendees : null, inviteNote, color, calendarId, hideMonth: hideMonth || undefined, pin: pinMonth || undefined, pinOrder: pinMonth ? Date.now() : undefined, by: (fbUser && fbUser.uid) || undefined, createdAt: Date.now() };
+    const base = { id: newId('e'), title, time, timeEnd: time ? timeEnd : null, place, who: who.length ? who : null, meetUrl, link: link || undefined, notePriv: notePriv !== 'open' ? notePriv : undefined, memo, diary, subs: subs.length ? subs : undefined, pushGoogle, attendees: attendees.length ? attendees : null, inviteNote, color, calendarId, hideMonth: hideMonth || undefined, solidTimed, pin: pinMonth || undefined, pinOrder: pinMonth ? Date.now() : undefined, by: (fbUser && fbUser.uid) || undefined, createdAt: Date.now() };
     const ev = repeat
       ? { ...base, repeat, startDate: dateKey, exDates: [], memoDates: {}, diaryDates: {} }
       : { ...base, date: dateKey, endDate };
@@ -6096,11 +6125,11 @@ $('#sheet-form').addEventListener('submit', (e) => {
     ui.justAddedId = `${ev.id}@${dateKey}`;
     if (pushGoogle && gcalCanWrite() && !repeat) syncTarget = { ev, key: dateKey, meet: autoMeet };
   } else if (repeat) {
-    const t = { id: newId('t'), title, place, who: who.length ? who : null, time, timeEnd: time ? timeEnd : null, minutes, repeat, startDate: dateKey, doneDates: {}, exDates: [], memo, memoDates: {}, diary, diaryDates: {}, link: link || undefined, notePriv: notePriv !== 'open' ? notePriv : undefined, subs: subs.length ? subs : undefined, color, calendarId, hideMonth: hideMonth || undefined, pin: pinMonth || undefined, pinOrder: pinMonth ? Date.now() : undefined, by: (fbUser && fbUser.uid) || undefined, createdAt: Date.now() };
+    const t = { id: newId('t'), title, place, who: who.length ? who : null, time, timeEnd: time ? timeEnd : null, minutes, repeat, startDate: dateKey, doneDates: {}, exDates: [], memo, memoDates: {}, diary, diaryDates: {}, link: link || undefined, notePriv: notePriv !== 'open' ? notePriv : undefined, subs: subs.length ? subs : undefined, color, calendarId, hideMonth: hideMonth || undefined, solidTimed, pin: pinMonth || undefined, pinOrder: pinMonth ? Date.now() : undefined, by: (fbUser && fbUser.uid) || undefined, createdAt: Date.now() };
     db.tasks.push(t);
     ui.justAddedId = `${t.id}@${dateKey}`;
   } else {
-    const t = { id: newId('t'), title, place, who: who.length ? who : null, date: dateKey, time, timeEnd: time ? timeEnd : null, minutes, done: false, doneAt: null, memo, diary, link: link || undefined, notePriv: notePriv !== 'open' ? notePriv : undefined, subs: subs.length ? subs : undefined, color, calendarId, hideMonth: hideMonth || undefined, pin: pinMonth || undefined, pinOrder: pinMonth ? Date.now() : undefined, pushGoogle: pushGoogle || undefined, by: (fbUser && fbUser.uid) || undefined, createdAt: Date.now() };
+    const t = { id: newId('t'), title, place, who: who.length ? who : null, date: dateKey, time, timeEnd: time ? timeEnd : null, minutes, done: false, doneAt: null, memo, diary, link: link || undefined, notePriv: notePriv !== 'open' ? notePriv : undefined, subs: subs.length ? subs : undefined, color, calendarId, hideMonth: hideMonth || undefined, solidTimed, pin: pinMonth || undefined, pinOrder: pinMonth ? Date.now() : undefined, pushGoogle: pushGoogle || undefined, by: (fbUser && fbUser.uid) || undefined, createdAt: Date.now() };
     db.tasks.push(t);
     ui.justAddedId = `${t.id}@${dateKey}`;
     if (pushGoogle && gcalCanWrite()) syncTarget = { ev: t, key: dateKey, meet: false };
@@ -9485,6 +9514,7 @@ function tidyDropSelected() {
   });
 }
 
+$('#month-select').addEventListener('click',openMonthSelect);
 $('#tidy-open')?.addEventListener('click', openTidy);
 $('#tidy-close')?.addEventListener('click', closeTidy);
 $('#tidy-scrim')?.addEventListener('click', (e) => { if (e.target === e.currentTarget) closeTidy(); });
@@ -9837,6 +9867,12 @@ function renderAnniv() {
     main.append(el('span', 'anniv-sub', sub));
     const folder = annivFolder(a.folderId);
     if (folder && ui.annivFolder === null) main.append(el('span','anniv-folder-name',folder.name));
+    for (const name of a.people || []) {
+      if (db.peopleProfiles?.[name]?._removed) continue;
+      const link = el('button','pill-btn anniv-person',whoLabel(name)+' ›');
+      link.onclick = event => { event.stopPropagation(); openPerson(name); };
+      main.append(link);
+    }
     if (a.memo) main.append(el('p', 'anniv-memo', a.memo));
     if (a.reminders?.length) main.append(el('span', 'anniv-sub', `通知：${a.reminders.map((n) => n ? `${n}日前` : '当日').join('・')}`));
     card.append(main);
@@ -9851,6 +9887,23 @@ function renderAnniv() {
 let annivEditing = null;
 function openAnnivSheet(a = null) {
   annivEditing = a;
+  const linked = new Set(a?.people || []);
+  const picker = $('#a-people'), search = $('#a-find');
+  const names = [...new Set([...linked,...allPeopleNames().filter(n=>!db.peopleProfiles?.[n]?._removed)])];
+  const describe = () => {
+    $('#a-links summary').textContent = linked.size ? '誰の記念日？ · ' + [...linked].map(whoLabel).join('、') : '誰の記念日？（複数選択）';
+  };
+  $('#a-links').open = false;
+  picker.replaceChildren(); search.value = '';
+  for (const name of names) {
+    const row = el('label','ms-row'), box = el('input');
+    box.type='checkbox'; box.checked=linked.has(name); box.value=name;
+    box.onchange=()=>{ if (box.checked) linked.add(name); else linked.delete(name); describe(); };
+    row.append(box,el('span','',whoLabel(name))); picker.append(row);
+  }
+  if (!names.length) picker.append(el('p','anniv-sub','プロフ帳に人を追加すると選べます'));
+  search.oninput=()=>{ for (const row of picker.querySelectorAll('label')) row.hidden=!!search.value && !whoMatches(row.firstChild.value,search.value.trim()); };
+  describe();
   const folder = $('#a-folder');
   folder.replaceChildren(new Option('未分類',''));
   db.annivFolders.forEach(f => folder.add(new Option(f.name,f.id)));
@@ -9884,11 +9937,15 @@ function openAnnivSheet(a = null) {
 }
 function deleteAnniv(a) {
   const idx = db.anniversaries.indexOf(a);
+  if (idx < 0) return flashToast('記念日が更新されました。開き直してください');
   db.anniversaries.splice(idx, 1);
-  save(); scheduleReminderSync(); renderAnniv();
+  if (!save()) { db.anniversaries.splice(idx,0,a); return flashToast('保存できないため削除を中止しました'); }
+  scheduleReminderSync(); renderAnniv(); refreshPersonAnniversaries();
   showUndoToast(`「${a.title}」を削除しました`, () => {
+    if (db.anniversaries.some(entry=>entry.id===a.id)) return;
     db.anniversaries.splice(Math.min(idx, db.anniversaries.length), 0, a);
-    save(); scheduleReminderSync(); renderAnniv();
+    if (!save()) { db.anniversaries.splice(db.anniversaries.indexOf(a),1); return flashToast('取り消しを保存できませんでした'); }
+    scheduleReminderSync(); renderAnniv(); refreshPersonAnniversaries();
   });
 }
 // 記念日アイコンの選択UI（絵文字ではなく線アイコン）
@@ -9921,22 +9978,26 @@ $('#anniv-form').addEventListener('submit', (e) => {
   const repeat = holiday ? 'yearly' : $('#a-repeat').value;
   const reminders = [...document.querySelectorAll('#a-reminders input:checked')].map((input) => Number(input.value));
   const icon = getAnnivIconSel();
+  const people = Array.from(document.querySelectorAll('#a-people input:checked'),box=>box.value);
   const folderId = $('#a-folder').value;
   const memo = $('#a-memo').value.trim();
+  const prior = db.anniversaries;
+  if (annivEditing && !prior.includes(annivEditing)) return flashToast('記念日が更新されました。開き直してください');
+  db.anniversaries = prior.slice();
   if (annivEditing) {
-    annivEditing.title = title; annivEditing.date = date; annivEditing.repeat = repeat; annivEditing.icon = icon;
-    annivEditing.holiday = holiday; annivEditing.reminders = reminders;
-    annivEditing.memo = memo; annivEditing.folderId = folderId;
-    delete annivEditing.yearly;
+    const updated = {...annivEditing};
+    db.anniversaries[prior.indexOf(annivEditing)] = updated;
+    Object.assign(updated,{title,date,repeat,icon,holiday,reminders,memo,folderId,people});
+    delete updated.yearly;
   } else {
-    db.anniversaries.push({ id: newId('a'), title, date, repeat, icon, holiday, reminders, memo, folderId });
+    db.anniversaries.push({ id: newId('a'), title, date, repeat, icon, holiday, reminders, memo, folderId, people });
   }
+  if (!save()) { db.anniversaries = prior; return flashToast('保存できませんでした。入力は残っています'); }
   if (ui.annivFolder != null) ui.annivFolder = folderId;
-  save();
   $('#anniv-scrim').hidden = true;
   scheduleReminderSync();
   annivEditing = null;
-  renderAnniv();
+  renderAnniv(); refreshPersonAnniversaries();
 });
 
 /* ========== v14: 色ルール（色の意味を自分で決めるメモ） ========== */

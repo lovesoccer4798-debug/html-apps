@@ -108,6 +108,7 @@ function openItemCopy({kind, ref, key, title, span}) {
   if (time) option('time', '時刻 ' + time + (timeEnd ? '〜' + timeEnd : ''));
   if (place) option('place', '場所 · ' + place);
   if (ref.who?.length) option('who', '誰と · ' + ref.who.join('、'));
+  if (time && ref.solidTimed) option('solidTimed', '白文字で塗りつぶす');
   if (ref.pin) option('pin', '月表示で優先');
   if (memo) option('memo', 'メモ', false);
   if (minutes) option('minutes', '所要時間 ' + minutes + '分');
@@ -190,6 +191,7 @@ function openItemCopy({kind, ref, key, title, span}) {
         ...(task ? {done:false, doneAt:null, minutes:include('minutes') ? minutes : null} : {}),
         ...(include('subs') ? {subs:subs.map(s => ({id:newId('s'), title:s.title, done:false}))} : {}),
         ...(include('span') ? {endDate:toKey(addDays(fromKey(date), span.dayCount - 1))} : {}),
+        ...(include('time') && include('solidTimed') ? {solidTimed:true} : {}),
         ...(include('pin') ? {pin:true, pinOrder:ref.pinOrder || ref.createdAt || Date.now()} : {}),
         ...(include('memo') ? {memo, notePriv:notePrivOf(ref)} : {}),
         ...(include('link') ? {link:ref.link} : {}),
