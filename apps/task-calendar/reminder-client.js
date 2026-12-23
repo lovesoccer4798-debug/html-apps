@@ -65,7 +65,7 @@ function renderReminderSettings() {
   root.replaceChildren();
   const config = reminderConfig();
   root.append(el('h3', '', 'スマホへのリマインド'));
-  root.append(el('p', 'hint', '日本時間9時に配信。iPhoneはホーム画面に追加して通知を許可してください。通知サーバーの初期設定が必要です。'));
+  root.append(el('p', 'hint', '個人専用です。友人と接続キーを共有しないでください。日本時間9時に配信。iPhoneはホーム画面に追加して通知を許可してください。通知サーバーの初期設定が必要です。'));
   const status = el('p', 'hint', reminderStatus || (config.registrationPending ? '通知先の登録結果が未確認です。再登録または解除してください。' : config.pending ? '通知予定が未送信です。「通知予定を更新」で送信してください。' : config.enabled ? 'この端末は登録済み。端末の通知許可とテスト受信を確認してください。' : '未設定：アプリを閉じている間の通知はまだ届きません。'));
   status.id = 'reminder-status'; status.setAttribute('role', 'status'); root.append(status);
   const details = el('details', 'reminder-connection');

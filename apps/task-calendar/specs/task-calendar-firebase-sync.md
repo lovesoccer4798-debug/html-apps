@@ -25,17 +25,17 @@ Googleログインで複数端末からデータを使え、**カレンダー単
 
 ### Phase B — カレンダー共有（実装メモ: 2026-07-16）
 
-- 設定の「共有カレンダー」で作成 → 招待コード（8桁英数・I/O/0/1除外）発行。相手はコード入力で参加（既定=編集可）
-- 実装は `shared/{招待コード}` の1ドキュメント = 1カレンダー（`{title, color, ownerUid, members:{uid:{role,email}}, updatedAt, tasks[], events[]}`）。コード自体が秘密（知っている人だけ参加できる）
+- 設定の「共有カレンダー」で作成 → 招待コード（8桁英数・I/O/0/1除外）発行。相手の参加IDを登録後、コード入力で参加（既定=閲覧専用）
+- 実装は `shared/{招待コード}` の1ドキュメント = 1カレンダー（`{title, color, ownerUid, members:{uid:{role,email}}, updatedAt, tasks[], events[]}`）。v133ではオーナーが登録したメンバーのみ参加可能
 - ローカルでは共有項目も db.tasks / db.events に `calendarId='s:コード'` で持つ → チェック・スワイプ・チップ・色・予定表モードが既存コードのまま動く。参加コード一覧（sharedJoined）は自分の users ドキュメントにも同期、タイトル・権限の控え（sharedCache）は端末のみ
 - 受信は onSnapshot のリアルタイム購読、送信は3秒デバウンス＋差分がないときは書かない。自分の users ドキュメントには共有項目を含めない（共有ドキュメントが正）
-- **メンバーごとの権限をオーナーが設定**（オーナー回答）: 「編集可（既定）／閲覧専用／解除（非表示）」の3段階。オーナーはいつでも変更可
-- **メンバーごとの権限をオーナーが設定**（オーナー回答）: 「編集可（既定）／閲覧専用／非表示（見せない）」の3段階。オーナーはいつでも変更可
+- **メンバーごとの権限をオーナーが設定**（オーナー回答）: 「編集可／閲覧専用（既定）／解除（非表示）」の3段階。オーナーはいつでも変更可
+- **メンバーごとの権限をオーナーが設定**（オーナー回答）: 「編集可／閲覧専用（既定）／非表示（見せない）」の3段階。オーナーはいつでも変更可
   - 編集可: 読み書き両方
   - 閲覧専用: 読みのみ（追加・編集・削除ボタンを出さない＋ルールでも書き込み拒否）
-  - 解除（非表示）: members から削除 → そのメンバーの端末からカレンダーごと消える。**制約: 同じ招待コードで再参加はできる**ため、完全に見せたくない場合はカレンダーを削除して作り直す（UIのヒントに明記）
+  - 解除はメンバー登録を削除。コードだけで再参加できない。以前取得した控えは回収できない。
 - チップに参加カレンダーが並ぶ（自分のと同じ操作感）。退出・オーナーによるメンバー解除あり
-- Firestoreセキュリティルール: 本人のuid配下のみ／共有は members[uid].role で判定（editor=読み書き・viewer=読みのみ）。UIだけでなくルールでも権限を強制。オーナーに貼ってもらう最終版:
+- Firestoreセキュリティルール: 本人のuid配下のみ／共有は members[uid].role で判定（editor=読み書き・viewer=読みのみ）。UIだけでなくルールでも権限を強制。v133への更新は shared と配下の photos だけを差し替える。他の公開済みルールは保持する。
 
 ```
 rules_version = '2';
@@ -100,20 +100,35 @@ service cloud.firestore {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
     match /shared/{calId} {
-      allow get: if request.auth != null;
-      allow create: if request.auth != null && request.resource.data.ownerUid == request.auth.uid;
-      allow update: if request.auth != null && (
-        resource.data.ownerUid == request.auth.uid
-        || (resource.data.members[request.auth.uid] != null && resource.data.members[request.auth.uid].role == 'editor')
-        || !(request.auth.uid in resource.data.members) // 招待コードを知っている人の参加（自分をmembersへ追加）
-      );
-      allow delete: if request.auth != null && resource.data.ownerUid == request.auth.uid;
-    }
-    // 思い出シェアカレンダーの写真: 1枚=1ドキュメント（本体は変更ごとに丸ごと書き換えるので分ける）。
-    // 親の shared/{calId} と同じ「招待コードを知っている＝アクセスできる」モデルに合わせる。
-    match /shared/{calId}/photos/{photoId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null;
+      function signed() { return request.auth != null; }
+      function owner(d) { return signed() && d.ownerUid == request.auth.uid; }
+      function role(d) { return d.members.get(request.auth.uid, {}).get('role',''); }
+      function reader(d) { return owner(d) || (signed() && role(d) in ['viewer','editor']); }
+      function writer(d) { return owner(d) || (signed() && role(d) == 'editor'); }
+      function leave() {
+        let uid = request.auth.uid;
+        return uid in resource.data.members && !(uid in request.resource.data.members)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+          && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([uid]);
+      }
+      allow get: if reader(resource.data);
+      allow create: if owner(request.resource.data) && request.resource.data.members == {};
+      allow update: if signed() && request.resource.data.ownerUid == resource.data.ownerUid
+        && (owner(resource.data) || leave() || (writer(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tasks','events','updatedAt'])
+          && request.resource.data.tasks is list && request.resource.data.events is list
+          && request.resource.data.updatedAt is int));
+      allow delete: if owner(resource.data);
+
+      match /photos/{photoId} {
+        function parentDoc() {
+          return get(/databases/$(database)/documents/shared/$(calId)).data;
+        }
+        allow read: if reader(parentDoc());
+        allow create: if writer(parentDoc()) && request.resource.data.by == request.auth.uid
+          && request.resource.data.bin is bytes;
+        allow delete: if owner(parentDoc()) || (writer(parentDoc()) && resource.data.by == request.auth.uid);
+      }
     }
     // スケジュール調整のリンク予約: 相手はログインなしで開くので read/pick を無認証に許可
     match /meet/{code} {
@@ -166,7 +181,7 @@ service cloud.firestore {
 
 1. ログインは**Googleのみ**（Apple/匿名は後回し）
 2. **Phase A→Bの2段階**で進める
-3. 共有権限は**オーナーがメンバーごとに「編集可（既定）／閲覧専用／非表示」を選べる**（§3 Phase Bに反映）
+3. 共有権限は**オーナーがメンバーごとに「編集可／閲覧専用（既定）／非表示」を選べる**（§3 Phase Bに反映）
 
 ## v127　同期容量と分割保存
 

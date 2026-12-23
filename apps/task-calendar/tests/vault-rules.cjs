@@ -12,6 +12,8 @@ const { chromium } = require('playwright');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(),'taskare-vault-'));
   const spec = fs.readFileSync(path.join(root,'specs/task-calendar-firebase-sync.md'),'utf8');
   const rules = spec.slice(spec.indexOf("rules_version =")).split(String.fromCharCode(96).repeat(3))[0];
+  const block=fs.readFileSync(path.join(root,'specs/firestore-shared-v133.txt'),'utf8').trim();
+  assert.equal(rules.slice(rules.indexOf('match /shared/'),rules.indexOf('// スケジュール調整のリンク予約')).trim(),block);
   fs.writeFileSync(path.join(tmp,'test.rules'),rules);
   const listener = net.createServer();
   await new Promise(resolve => listener.listen(0,'127.0.0.1',resolve));
@@ -41,14 +43,70 @@ const { chromium } = require('playwright');
       for(const sdk of ['app','firestore']) await page.addScriptTag({path:path.join(root,'vendor/firebase-'+sdk+'-compat.js')});
       await page.evaluate(({owner,port})=>{
         firebase.initializeApp({projectId:'demo-taskare',apiKey:'test',appId:'test'});
-        firebase.firestore().useEmulator('127.0.0.1',port,owner?{mockUserToken:{sub:'test-owner'}}:{});
+        firebase.firestore().useEmulator('127.0.0.1',port,owner?{mockUserToken:{sub:typeof owner==='string'?owner:'test-owner'}}:{});
         fbReady=true;
-        if(owner) fbUser={uid:'test-owner'};
+        if(owner) fbUser={uid:typeof owner==='string'?owner:'test-owner'};
         db.settings.syncEnabled=false;
       },{owner,port});
       return page;
     }
     const [host,guest,second]=await Promise.all([true,false,true].map(client));
+    const member=await client('member');
+    await host.evaluate(async()=>{
+      const ref=firebase.firestore().doc('shared/TEST');
+      await ref.set({ownerUid:fbUser.uid,members:{},tasks:[],events:[],updatedAt:1});
+      await ref.collection('photos').doc('p').set({by:fbUser.uid,bin:firebase.firestore.Blob.fromUint8Array(new Uint8Array([1]))});
+    });
+    const readShared=p=>p.evaluate(async()=>{
+      const ref=firebase.firestore().doc('shared/TEST');
+      const photos=ref.collection('photos');
+      return Promise.all([ref.get({source:'server'}),photos.doc('p').get({source:'server'}),photos.get({source:'server'})].map(x=>x.then(()=>true,e=>e.code)));
+    });
+    const denied=Array(3).fill('permission-denied');
+    for(const p of [guest,member]) assert.deepEqual(await readShared(p),denied);
+    const tryWrite=()=>member.evaluate(async()=>{
+      const ref=firebase.firestore().doc('shared/TEST');
+      const attempt=async fn=>{try {await fn();return true;} catch(e){return e.code;}};
+      return [
+        await attempt(()=>ref.update({'members.member':{role:'editor',email:'changed@example.invalid'}})),
+        await attempt(()=>ref.update({ownerUid:'member'})),
+        await attempt(()=>ref.collection('photos').doc('p').delete()),
+        await attempt(()=>ref.update({events:[{title:'sample'}],updatedAt:2})),
+        await attempt(()=>ref.collection('photos').doc('own').set({by:'member',bin:firebase.firestore.Blob.fromUint8Array(new Uint8Array([2]))})),
+      ];
+    });
+    assert.deepEqual(await tryWrite(),Array(5).fill('permission-denied'));
+    await host.evaluate(async()=>{
+      const saved=window.prompt;
+      window.prompt=()=> 'member';
+      try { await memberInvite('TEST').onclick(); } finally { window.prompt=saved; }
+    });
+    assert.deepEqual(await readShared(member),[true,true,true]);
+    assert.deepEqual(await tryWrite(),Array(5).fill('permission-denied'));
+    await host.evaluate(()=>firebase.firestore().doc('shared/TEST').update({'members.member':{role:'editor'}}));
+    assert.deepEqual(await tryWrite(),[...denied,true,true]);
+    await member.evaluate(()=>firebase.firestore().doc('shared/TEST').update({'members.member':firebase.firestore.FieldValue.delete()}));
+    assert.deepEqual(await readShared(member),denied);
+    assert.deepEqual(await member.evaluate(async()=>{
+      const ref=firebase.firestore().doc('shared/TEST');
+      return ref.get({source:'server'}).then(()=>true,e=>e.code);
+    }),'permission-denied');
+    assert.deepEqual(await host.evaluate(async()=>{
+      const ref=firebase.firestore().doc('shared/TEST');
+      const target='s:TEST';
+      db.sharedJoined=['TEST'];
+      shApplyRemote('TEST',(await ref.get()).data());
+      db.events.push({id:'local',date:todayKey(),calendarId:target,title:'sample'});
+      await shPush('TEST');
+      const saved=(await ref.get()).data().events.length;
+      await ref.update({events:[{id:'remote',title:'other'}]});
+      db.events.at(-1).title='changed';
+      const stopped=await shPush('TEST').then(()=>false,()=>true);
+      const preserved=(await ref.get()).data().events[0].id;
+      db.sharedJoined=[];db.sharedCache={};db.events=[];persistLocal();
+      return [saved,stopped,preserved];
+    }),[2,true,'remote']);
+    console.log('PASS shared invite, viewer, editor, photo access, exit and stale update');
     const start=async (p,seed)=>p.evaluate(async seed=>{
       db.settings.syncEnabled=true;
       db.settings.syncUser={email:'test@example.invalid'};

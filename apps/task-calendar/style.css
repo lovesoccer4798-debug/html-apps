@@ -3626,3 +3626,12 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
   background-blend-mode: screen;
   filter: saturate(1.24) contrast(1.14);
 }
+
+.focus-caption { display: grid; justify-items: center; gap: 4px; }
+#clock-start { padding: 6px 12px; border-radius: 18px; font-size: 12px; color: var(--tc-ink); background: var(--tc-surface); border: 1px solid var(--tc-line); }
+#clock-guide { font-size: 14px; margin-top: 12px; }
+.file-field { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:38px; }
+.file-field input[type=date] { max-width:66%; padding:6px; border:1px solid var(--tc-line); background:var(--tc-surface); color:var(--tc-ink); border-radius:10px; font:inherit; }
+.file-field input[type=checkbox] { width:20px; height:20px; accent-color:var(--tc-accent); }
+.file-preview { white-space:pre-wrap; overflow-wrap:anywhere; max-height:32vh; overflow:auto; border-radius:12px; padding:12px; background:var(--tc-surface2); font:inherit; font-size:14px; }
+.utility-dialog-body:has(.file-preview) { grid-template-columns:minmax(0,1fr); gap:10px; }

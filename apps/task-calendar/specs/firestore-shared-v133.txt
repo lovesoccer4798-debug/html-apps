@@ -1,0 +1,31 @@
+    match /shared/{calId} {
+      function signed() { return request.auth != null; }
+      function owner(d) { return signed() && d.ownerUid == request.auth.uid; }
+      function role(d) { return d.members.get(request.auth.uid, {}).get('role',''); }
+      function reader(d) { return owner(d) || (signed() && role(d) in ['viewer','editor']); }
+      function writer(d) { return owner(d) || (signed() && role(d) == 'editor'); }
+      function leave() {
+        let uid = request.auth.uid;
+        return uid in resource.data.members && !(uid in request.resource.data.members)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+          && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([uid]);
+      }
+      allow get: if reader(resource.data);
+      allow create: if owner(request.resource.data) && request.resource.data.members == {};
+      allow update: if signed() && request.resource.data.ownerUid == resource.data.ownerUid
+        && (owner(resource.data) || leave() || (writer(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tasks','events','updatedAt'])
+          && request.resource.data.tasks is list && request.resource.data.events is list
+          && request.resource.data.updatedAt is int));
+      allow delete: if owner(resource.data);
+
+      match /photos/{photoId} {
+        function parentDoc() {
+          return get(/databases/$(database)/documents/shared/$(calId)).data;
+        }
+        allow read: if reader(parentDoc());
+        allow create: if writer(parentDoc()) && request.resource.data.by == request.auth.uid
+          && request.resource.data.bin is bytes;
+        allow delete: if owner(parentDoc()) || (writer(parentDoc()) && resource.data.by == request.auth.uid);
+      }
+    }
