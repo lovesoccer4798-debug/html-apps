@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css?v=115">
-<link rel="stylesheet" href="style.css?v=123">
+<link rel="stylesheet" href="style.css?v=131">
 <link rel="stylesheet" href="expressive-themes.css?v=121">
 <link rel="stylesheet" href="booking.css?v=108">
 <link rel="stylesheet" href="buddy.css?v=120">
@@ -169,6 +169,7 @@
 
       <p class="section-label">起動時に開く画面</p>
       <div class="card">
+        <button class="arrange-btn" id="settings-arrange">質問に答えて表示を整理する</button>
         <div class="theme-seg" id="startview-seg">
           <button data-startview="day">日</button>
           <button data-startview="week">週</button>
@@ -224,7 +225,7 @@
       <p class="section-label">アカウントと同期</p>
       <div class="card">
         <div id="sync-body"></div>
-        <p class="hint">初回はログイン後に「端末とクラウドを比較・同期」で件数を確認します。同期には家計簿も含まれます。端末だけに保存した写真は移りません。ログアウト後もこの端末に記録が残ります。</p>
+        <p class="hint">初回はログイン後に「端末とクラウドを比較・同期」で件数を確認します。同期には家計簿も含まれます。端末だけに保存した写真は移りません。ログアウト後もこの端末に記録が残ります。共用端末ではブラウザのプロフィールを分けてください。同期した記録は、データの読み取り権限を持つサービス管理者が閲覧できます。</p>
       </div>
 
       <p class="section-label">タイマーのデザイン</p>
@@ -716,6 +717,7 @@
 <div class="side-scrim" id="side-scrim" hidden>
   <nav class="sidebar" id="sidebar" aria-label="メニュー">
     <p class="side-title">メニュー</p>
+    <button type="button" class="side-item" id="side-arrange"><span>表示を整理する</span></button>
     <button type="button" class="side-item" id="side-origin"><span class="origin-menu-icon" aria-hidden="true"></span><span>原点ノート</span></button>
     <button type="button" class="side-item" id="side-ledger"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 8V5H5a2 2 0 0 0 0 4h16v11H5a2 2 0 0 1-2-2V7m18 6h-5v3h5"/></svg>家計簿</button>
     <button type="button" class="side-item" id="side-sched"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></svg><span>スケジュール調整<small>空き時間を選んで定型文で共有</small></span></button>
@@ -1012,7 +1014,7 @@
 <script src="ledger.js?v=124"></script>
 <script src="vault.js?v=129"></script>
 <script src="starlight.js?v=126"></script>
-<script src="app.js?v=130"></script>
+<script src="app.js?v=131"></script>
 <script src="wardrobe.js?v=126"></script>
 <script src="friend-poll.js?v=120"></script>
 </body>
