@@ -20,9 +20,9 @@
     if (match && (topic || q.length > 1)) return match[1];
     if (/元気|応援/.test(q)) return '今日できたことを一つ、思い出してみよう。小さなことでも大丈夫だよ。';
     if (/おはよう|こんにちは|こんばんは|やっほ/.test(q)) return 'こんにちは！ 今日はどんな一日になりそう？';
-    if (/疲れ|つかれ|しんど|頑張った|がんばった/.test(q)) return '今日もおつかれさま。ひと息ついたら、今日できたことを一つだけ思い出してみよう。';
+    if (/疲れ|つかれ|しんど|頑張った|がんばった/.test(q)) return window.TaskareVoice.line[4];
     if (/ありがと/.test(q)) return 'どういたしまして。またいつでも声をかけてね。';
-    if (/おやすみ/.test(q)) return 'おやすみなさい。ゆっくり休んでね。';
+    if (/おやすみ/.test(q)) return window.TaskareVoice.line[5];
     return '端末内では挨拶と、TaskAREの使い方に短く答えられます。「友達と調整」「日記」「タイマー」など、気になる言葉を送ってみてね。';
   }
   const defaults = { enabled: false, avatar: 'moco', name: 'もこ', nickname: '', tone: 'gentle', motion: true, x: 0, y: 0.65, image: '' };

@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v131';
+const APP_VERSION = 'v132';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -3835,10 +3835,11 @@ function renderInsights() {
   const together = Object.entries(peopleCountsInPeriod(elapsedKeys)).sort((a,b) => b[1] - a[1]);
   if (kept.length || together.length) {
     const note = el('div', 'card arrange-note recap');
-    note.append(el('strong', '', 'この期間に重ねたこと'));
-    if (kept.length) note.append(el('p', '', kept.length + '日間で、' + kept.reduce((sum,d) => sum + d.done, 0) + '件のタスクを完了。小さな約束も、ひとつずつ守れました。'));
+    const [,heading,praise,plans] = TaskareVoice.line;
+    note.append(el('strong', '', heading));
+    if (kept.length) note.append(el('p', '', kept.length + '日間で、' + kept.reduce((sum,d) => sum + d.done, 0) + '件のタスクを完了。' + praise));
     if (together.length) {
-      note.append(el('p', '', together.slice(0,3).map(([name,n]) => name + 'さんと' + n + '回').join('、') + 'の予定がありました。'),
+      note.append(el('p', '', together.slice(0,3).map(([name,n]) => name + 'さんと' + n + '回').join('、') + plans),
         el('small', 'hint', '今日までの単発予定の「誰と」から集計'));
     }
     body.append(note);
@@ -4999,7 +5000,7 @@ function renderPeopleCard() {
    全項目はそのまま（IDやハンドラは維持）。既定は全部たたんだ状態＝短い一覧＋秘匿情報は一段奥に。 */
 let settingsAccordionDone = false;
 const SETTINGS_CATS = [
-  ['見た目・表示', ['デザイン・着せ替え', 'タイマーのデザイン', '文字サイズ', '画面', '起動時に開く画面', '表示する項目', '月の予定のフチ・色分け（自分の画面だけ）']],
+  ['見た目・表示', ['デザイン・着せ替え', 'タイマーのデザイン', '文字サイズ', '画面', '振り返りの話し方', '起動時に開く画面', '表示する項目', '月の予定のフチ・色分け（自分の画面だけ）']],
   ['カレンダー', ['マイカレンダー', 'よく会う人', '天気', 'スケジュール調整の定型文']],
   ['記録・通知', ['睡眠の記録', '日々の記録', 'タイマー終了の通知', '大切な日の通知']],
   ['連携・同期', ['アカウントと同期', '共有カレンダー', '思い出シェアカレンダー', 'Googleカレンダー連携', 'Notion連携']],
@@ -5898,7 +5899,11 @@ function whoMatches(name, fragment) {
   const q = fragment.normalize('NFKC').toLowerCase();
   const words = [name,p.nick,p.realName,p.surname].filter(Boolean);
   const split = s => s.trim().normalize('NFKC').toLowerCase().split(/\s+/);
-  if (/^[ぁ-ゖ]$/.test(q)) return words.some(w => split(w).some(x => x.startsWith(q)));
+  if (/^[ぁ-ゖ]$/.test(q)) {
+    // A kana nickname can follow a surname or be wrapped in brackets.
+    return words.some(w => split(w).some(x => x.startsWith(q))) ||
+      [name,p.nick].filter(Boolean).some(w => w.normalize('NFKC').split(/[（(【「・／/]/u).some(part => part.trim().startsWith(q)));
+  }
   const kana = s => s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0)-96));
   if (q.length >= 2 && p.furigana) words.push(p.furigana);
   const prefix = kana(q.replace(/\s+/g,''));
@@ -5907,23 +5912,27 @@ function whoMatches(name, fragment) {
     return [parts.join(''), ...parts].some(x => kana(x).startsWith(prefix));
   });
 }
-$('#f-who').addEventListener('input', () => {
+function suggestWho(composing) {
   const input = $('#f-who');
   const box = $('#f-who-suggest');
   box.textContent = '';
   const parts = input.value.split(/[、,]/);
-  const frag = parts[parts.length - 1].trim();
+  const frag = (composing || parts[parts.length - 1]).trim();
   if (!frag) return;
   const already = [
     ...parts.slice(0, -1).map((s) => s.trim()),
     ...[...document.querySelectorAll('#f-who-chips .who-chip.is-on')].map((b) => b.dataset.name),
   ];
   const cands = whoNameUniverse()
-    .filter(n => !already.includes(n) && whoMatches(n, frag));
+    .filter(n => !already.includes(n) && whoMatches(n, frag))
+    .sort((a,b) => whoLabel(a).localeCompare(whoLabel(b),'ja'));
+  box.scrollTop = 0;
   for (const n of cands) {
     const b = el('button', 'who-chip who-suggest', whoLabel(n));
     b.dataset.name = n;
     b.type = 'button';
+    // Keep the IME from replacing the tapped suggestion on blur.
+    b.addEventListener('pointerdown', e => e.preventDefault());
     b.addEventListener('click', () => {
       const wrap = $('#f-who-chips');
       let chip = [...wrap.children].find(node => node.dataset.name === n);
@@ -5943,7 +5952,10 @@ $('#f-who').addEventListener('input', () => {
     });
     box.append(b);
   }
-})
+}
+$('#f-who').addEventListener('input', () => suggestWho());
+$('#f-who').addEventListener('compositionupdate', e => suggestWho(e.data));
+$('#f-who').addEventListener('compositionend', () => suggestWho());
 
 function buildSheetColors(current) {
   const wrap = $('#f-colors');
@@ -8086,6 +8098,7 @@ async function startFirebase() { // SDKは必要になった時だけ読み込�
         window.firebase.auth().signOut().catch(()=>{});
         return;
       }
+      preparePersonalSync(user);
       db.settings.syncUser = { email: user.email || '' };
       if (!persistLocal()) return;
       if (TaskareVault.enabled()) TaskareVault.sync();
@@ -8180,6 +8193,11 @@ async function cloudLogout() {
 
 function scheduleCloudPush() { TaskareVault.schedule(); }
 
+function preparePersonalSync(user) {
+  if (TaskareVault.linked(user.uid) || db.settings.syncUser) return;
+  db.settings.syncEnabled = false;
+}
+
 function renderSyncCard() {
   const wrap = $('#sync-body');
   if (!wrap) return;
@@ -8192,6 +8210,7 @@ function renderSyncCard() {
     st.textContent = TaskareVault.describe();
     row.append(st);
     wrap.append(row);
+    if (!syncOn) wrap.append(el('p','hint','現在、記録と家計簿の同期は停止中です。すでに同期した内容はクラウドに残ります。同期すると日記やプロフィールもクラウドに保存され、読み取り権限のある管理者が閲覧できます。共有・外部連携は別設定です。'));
     TaskareVault.panel(wrap);
     // 同期する・しないの切替（ログインしたままでもオフにできる）
     const tg = el('label', 'sync-toggle');
@@ -8199,9 +8218,17 @@ function renderSyncCard() {
     cb.type = 'checkbox';
     cb.checked = syncOn;
     cb.addEventListener('change', () => {
+      if (cb.checked && !confirm('日記・プロフィール・家計簿などを同期しますか？ クラウドの読み取り権限を持つ管理者が内容を閲覧できます。初回は次の画面で比較してから確定します。')) {
+        cb.checked = false;
+        return;
+      }
       TaskareVault.stop();
       db.settings.syncEnabled = cb.checked;
-      if (!TaskareVault.toggle(cb.checked)) return;
+      if (!TaskareVault.toggle(cb.checked)) {
+        db.settings.syncEnabled = syncOn;
+        cb.checked = syncOn;
+        return;
+      }
       if (cb.checked) TaskareVault.sync(true); else setSyncStatus('off');
       renderSyncCard();
     });
@@ -8212,7 +8239,7 @@ function renderSyncCard() {
     out.addEventListener('click', cloudLogout);
     wrap.append(out);
   } else {
-    const btn = el('button', 'cta', 'Googleでログインして同期');
+    const btn = el('button', 'cta', 'Googleでログイン');
     btn.type = 'button';
     btn.addEventListener('click', cloudLogin);
     wrap.append(btn);
