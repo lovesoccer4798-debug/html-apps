@@ -3635,3 +3635,10 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .file-field input[type=checkbox] { width:20px; height:20px; accent-color:var(--tc-accent); }
 .file-preview { white-space:pre-wrap; overflow-wrap:anywhere; max-height:32vh; overflow:auto; border-radius:12px; padding:12px; background:var(--tc-surface2); font:inherit; font-size:14px; }
 .utility-dialog-body:has(.file-preview) { grid-template-columns:minmax(0,1fr); gap:10px; }
+
+#copy-options { border-block: 1px solid var(--tc-line); padding-block: 10px; font-size: 14px; }
+#copy-options #copy-title-only { width: auto; padding: 6px 12px; font-size: 13px; border-radius: var(--tc-r-pill); color: var(--tc-ink); background: var(--tc-surface2); }
+#copy-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(145px,100%),1fr)); gap: 6px; margin-top: 8px; }
+#copy-fields label { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 7px 9px; cursor: pointer; border: 1px solid var(--tc-line); border-radius: 12px; background: var(--tc-surface); overflow-wrap: anywhere; }
+#copy-fields label:has(:checked) { border-color: var(--tc-accent); background: var(--tc-accent-soft); }
+#copy-fields input { width: 17px; height: 17px; flex: none; accent-color: var(--tc-accent); }

@@ -652,3 +652,8 @@ v120 実装完了。codex/taskare-link-buddy-guide。友達調整は保存後の
 - task-calendar-friends.md に範囲を記録。共有権限、端末の通知補助、日記書き出しの改善。
 - 共有と写真をメンバーに限定するルールをエミュレータで確認。端末の編集と共有の競合、本人用控え、日記の範囲・長文、通知ファイルを検証。v133、vault-rules、memories、v132、v124、offline、v102、v128、reminder-client が合格。
 - 本番未変更。新ルール反映とiPhone実機の確認は別途。本人用の管理者閲覧対策、複数人用Web PushとNotion OAuthは未完了。
+
+### v134 複数月コピーの項目選択
+
+- task-calendar-repeat.md を更新。予定・タスク共通で反映前の項目選択を追加。
+- v134・v115・v116 に合格。v116 の着せ替えテストはカテゴリ順に依存しないよう修正。実機未確認。

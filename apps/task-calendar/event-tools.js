@@ -85,14 +85,48 @@ function openItemCopy({kind, ref, key, title, span}) {
   to.min = from.min;
   to.value = toKey(addDays(new Date(), 27));
   $('#copy-weekly').open = false;
-  $('#copy-source').textContent = [title, time].filter(Boolean).join(' · ');
-  $('#copy-target').textContent = 'コピー先　' + target + (task ? '　／　未完了で追加' : '　／　招待・メモ・日記なし');
+  $('#copy-source').textContent = title;
+  $('#copy-target').textContent = 'コピー先　' + target + (task ? '　／　未完了で追加' : '　／　招待・日記なし');
+  const place = placeOn(ref,key);
+  const minutes = task && minutesOn(ref,key);
+  const memo = canEditNotes(ref) && memoFor({ref,key});
+  const subs = canEditNotes(ref) ? subsFor(ref,key) : [];
+  const fields = $('#copy-fields');
+  fields.replaceChildren();
+  const inputs = new Map();
+  const include = name => inputs.get(name)?.checked === true;
+  function option(name, label, checked = true) {
+    const row = el('label');
+    const check = el('input');
+    check.type = 'checkbox';
+    check.name = name;
+    check.checked = checked;
+    inputs.set(name, check);
+    row.append(check, el('span','',label));
+    fields.append(row);
+  }
+  if (time) option('time', '時刻 ' + time + (timeEnd ? '〜' + timeEnd : ''));
+  if (place) option('place', '場所 · ' + place);
+  if (ref.who?.length) option('who', '誰と · ' + ref.who.join('、'));
+  if (ref.pin) option('pin', '月表示で優先');
+  if (memo) option('memo', 'メモ', false);
+  if (minutes) option('minutes', '所要時間 ' + minutes + '分');
+  if (span?.dayCount > 1) option('span', '期間 ' + span.dayCount + '日間');
+  if (ref.color) option('color', '指定した色');
+  if (subs.length) option('subs', 'チェック項目 ' + subs.length + '件', task);
+  if (ref.link) option('link', 'リンク', false);
+  $('#copy-options').hidden = !inputs.size;
+  fields.onchange = paint;
+  $('#copy-title-only').onclick = () => {
+    for (const input of inputs.values()) input.checked = false;
+    paint();
+  };
   $('#copy-close').onclick = () => dialog.close();
 
   function duplicate(date) {
     return date === key || date === ref.date || db[collection].some(e =>
       (e.calendarId || 'c-default') === calendarId && occursOn(e, date) &&
-      titleForKey(e, date) === title && timeOn(e, date) === time);
+      titleForKey(e, date) === title && timeOn(e, date) === (include('time') ? time : ''));
   }
   function selection() {
     const dates = new Set(manual);
@@ -151,22 +185,29 @@ function openItemCopy({kind, ref, key, title, span}) {
       if (apply.disabled || !dialog.open) return;
       if (selection()?.join() !== dates.join()) { paint(); return; }
       const copies = dates.map(date => ({
-        id: newId(task ? 't' : 'e'), title, calendarId, date, time, timeEnd,
-        ...(task ? {
-          done: false, doneAt: null, minutes: minutesOn(ref, key),
-          subs: canEditNotes(ref) ? subsFor(ref, key).map(s => ({ id: newId('s'), title: s.title, done: false })) : []
-        } : {}),
-        ...(span ? {endDate: toKey(addDays(fromKey(date), span.dayCount - 1))} : {}),
-        place: placeOn(ref, key), who: [...(ref.who || [])], color: ref.color || null,
+        id: newId(task ? 't' : 'e'), title, calendarId, date,
+        time: include('time') ? time : '', timeEnd: include('time') ? timeEnd : null,
+        ...(task ? {done:false, doneAt:null, minutes:include('minutes') ? minutes : null} : {}),
+        ...(include('subs') ? {subs:subs.map(s => ({id:newId('s'), title:s.title, done:false}))} : {}),
+        ...(include('span') ? {endDate:toKey(addDays(fromKey(date), span.dayCount - 1))} : {}),
+        ...(include('pin') ? {pin:true, pinOrder:ref.pinOrder || ref.createdAt || Date.now()} : {}),
+        ...(include('memo') ? {memo, notePriv:notePrivOf(ref)} : {}),
+        ...(include('link') ? {link:ref.link} : {}),
+        place: include('place') ? place : '', who: include('who') ? [...ref.who] : [],
+        color: include('color') ? ref.color : null,
         createdAt: Date.now()
       }));
+      const ids = new Set(copies.map(e => e.id));
       db[collection].push(...copies);
+      if (!save()) {
+        db[collection] = db[collection].filter(e => !ids.has(e.id));
+        flashToast('保存できませんでした。コピー先をご確認ください');
+        return;
+      }
       dialog.close();
       $('#detail-scrim').hidden = true;
-      save();
       renderAll();
       showUndoToast(copies.length + '件をコピーしました', () => {
-        const ids = new Set(copies.map(e => e.id));
         db[collection] = db[collection].filter(e => !ids.has(e.id));
         save();
         renderAll();
