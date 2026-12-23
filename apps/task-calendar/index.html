@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css?v=115">
-<link rel="stylesheet" href="style.css?v=132">
+<link rel="stylesheet" href="style.css?v=133">
 <link rel="stylesheet" href="expressive-themes.css?v=121">
 <link rel="stylesheet" href="booking.css?v=108">
 <link rel="stylesheet" href="buddy.css?v=120">
@@ -208,7 +208,12 @@
       <p class="section-label">タイマー終了の通知</p>
       <div class="card">
         <label class="vis-row"><input type="checkbox" id="timer-notify"> 終了時に通知（音＋バイブ＋通知バナー）</label>
-        <p class="hint">タイマーが終わったときに、チャイム音・端末のバイブ・通知バナーでお知らせします（オンにすると通知の許可を求めます）。iPhoneでは、音は本体のサイレントスイッチに従い、バイブは非対応のため、確実に気づきたいときは通知バナーをオンにしてホーム画面に追加したアプリでご利用ください。</p>
+        <p class="hint">通知バナーはアプリの動作中のみ。iPhoneでは画面ロックやアプリ終了後に鳴らないことがあります。</p>
+        <label class="vis-row"><input type="checkbox" id="clock-option"> 集中画面に「iPhoneの時計で鳴らす」を表示</label>
+        <details id="clock-guide"><summary>初回だけ必要な設定</summary>
+          <p class="hint">iPhoneの「ショートカット」で「＋」を押し、名前を TaskAREタイマー にします。「入力から数字を取得」の入力を「ショートカットの入力」にし、「タイマーを開始」にその数字を指定して単位を「秒」にします。</p>
+          <p class="hint">ボタンで残り秒数だけを渡します。時計で開始を確認してください。以降の一時停止・延長・中止は時計でも手動で行ってください。再度押すと別のタイマーが始まる場合があります。</p>
+        </details>
       </div>
 
       <p class="section-label">睡眠の記録</p>
@@ -250,7 +255,7 @@
       <p class="section-label">共有カレンダー</p>
       <div class="card">
         <div id="shared-body"></div>
-        <p class="hint">招待コードを知っている人だけが参加できます。権限は「編集可」「閲覧専用」から選べ、「解除」で相手から見えなくなります（同じコードで再参加はできるので、完全に見せたくない場合はカレンダーごと削除して作り直してね）。</p>
+        <p class="hint">参加する人は自分の参加IDをオーナーに伝えてください。オーナーが登録したあと、招待コードで参加します。解除しても過去に相手が保存した控えや写真は回収できません。</p>
         <label class="vis-row" style="margin-top:10px"><input type="checkbox" id="mirror-shared"> 共有カレンダーの予定を、自分のカレンダーにも残す</label>
         <p class="hint">オンにすると、共有カレンダーの予定・タスクを自分のカレンダーへ控えとしてコピーします。共有に参加しているあいだは二重に表示されず、<strong>共有カレンダーを削除・退出した時点で自分の予定として残ります</strong>（オフでも、やめるときに「残しますか？」と確認します）。</p>
         <p class="f-label" style="margin-top:14px">メモ・日記・詳細の既定の公開範囲</p>
@@ -265,8 +270,8 @@
       <p class="section-label">思い出シェアカレンダー</p>
       <div class="card">
         <div id="memcal-body"></div>
-        <p class="hint">仲間や家族と「終わったこと」を持ち寄るカレンダーです。ふだんの「日・週・時間・月」には出ないので、自分用の画面は今までどおり使えます（下のスイッチでカレンダーにも出せます）。写真は<strong>ベスト数枚を濃く残す</strong>使い方に合わせて、1件あたり<span id="memcal-max">4</span>枚までにしています。長辺1280pxに縮めてFirebaseの無料枠内（保存容量1GiB）に収まるようにしているので、追加の課金は発生しません。</p>
-        <p class="hint">写真が保存できないときは、Firebaseコンソールの Firestore ルールに <code>match /shared/{calId}/photos/{photoId} { allow read, write: if request.auth != null; }</code> を追加してください（詳しくは <code>specs/task-calendar-memories.md</code>）。</p>
+        <p class="hint">仲間や家族と「終わったこと」を持ち寄るカレンダーです。ふだんの「日・週・時間・月」には出ないので、自分用の画面は今までどおり使えます（下のスイッチでカレンダーにも出せます）。写真は<strong>ベスト数枚を濃く残す</strong>使い方に合わせて、1件あたり<span id="memcal-max">4</span>枚までにしています。長辺1280pxに縮めて保存します。無料枠は全員で共有します。</p>
+        <p class="hint">写真もカレンダーの参加者に共有されます。閲覧専用では写真を追加できません。</p>
       </div>
 
       <p class="section-label">Googleカレンダー連携</p>
@@ -293,6 +298,8 @@
 
       <p class="section-label">Notion連携</p>
       <div class="card">
+        <button type="button" class="cta ghost" id="journal-file">日記をテキストで書き出す</button>
+        <p class="hint">Notionの登録は不要です。期間と項目を選び、内容を確認して保存できます。自動送信はしません。</p>
         <div id="notion-body"></div>
         <p class="hint">日記・ふりかえりメモ・できたこと・睡眠を、あなたのNotionデータベースへ1日1ページで自動保存できます（AIに自分を把握してもらうためのデータ蓄積にも）。使うには無料のCloudflare Worker中継が1つ必要です（apps/task-calendar/notion-worker.js に手順あり）。</p>
       </div>
@@ -328,10 +335,13 @@
       <p class="section-label">データ</p>
       <div class="card">
         <p class="data-line" id="data-summary"></p>
-        <p class="hint">データはこの端末のブラウザ内にだけ保存されます。</p>
+        <p class="hint">記録は端末に保存されます。同期や共有を有効にした内容はクラウドにも保存されます。</p>
       </div>
 
       <p class="section-label">大切な日の通知</p>
+      <div class="card"><button type="button" class="cta ghost" id="calendar-alerts">記念日の通知をカレンダー用に保存</button>
+        <p class="hint">サーバー不要。リマインドを設定した日を今日から365日分のファイルにします。</p>
+      </div>
       <div class="card" id="reminder-settings"></div>
       <p class="app-version" id="app-version"></p>
     </div>
@@ -851,7 +861,9 @@
   <div class="focus-clock mono" id="focus-clock" aria-hidden="true"></div>
   <div class="focus-top">
     <button class="iconbtn" id="focus-close" aria-label="閉じる"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
-    <span class="eyebrow mono" id="focus-eyebrow">FOCUS</span>
+    <div class="focus-caption"><span class="eyebrow mono" id="focus-eyebrow">FOCUS</span>
+      <button type="button" id="clock-start" hidden>iPhoneの時計で鳴らす</button>
+    </div>
     <a class="focus-link" id="focus-link" target="_blank" rel="noopener noreferrer" hidden><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>リンク</span></a>
   </div>
   <div class="focus-mid">
@@ -1009,7 +1021,7 @@
 
 <script src="firebase-config.js?v=110"></script>
 <script src="reminder-core.js?v=108"></script>
-<script src="reminder-client.js?v=108"></script>
+<script src="reminder-client.js?v=133"></script>
 <script src="record-tools.js?v=128"></script>
 <script src="booking-client.js?v=109"></script>
 <script src="voice.js?v=132"></script>
@@ -1022,7 +1034,8 @@
 <script src="ledger.js?v=124"></script>
 <script src="vault.js?v=132"></script>
 <script src="starlight.js?v=132"></script>
-<script src="app.js?v=132"></script>
+<script src="local-tools.js?v=133"></script>
+<script src="app.js?v=133"></script>
 <script src="wardrobe.js?v=126"></script>
 <script src="friend-poll.js?v=120"></script>
 </body>

@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v132';
+const APP_VERSION = 'v133';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -2703,6 +2703,7 @@ const HELP_FAQ = [
     { q: '使いたい機能だけを表示するには？', a: '左上メニューの「表示を整理する」か、設定 → 見た目・表示 → 起動時に開く画面から、希望する毎日と起動画面を選びます。', more: '適用前に表示の変更を確認できます。隠した機能の記録は残り、設定 → 表示する項目で戻せます。' },
     { q: '「誰と」で漢字の名前を探すには？', a: 'プロフの編集でふりがなを登録し、「誰と」にひらがなを2文字以上入力します。本名の姓と名を空白で区切ると候補に姓が出ます。', more: '同じ呼び方の人は別々の登録名にして、呼び方を同じにします。姓は「候補に添える姓」でも指定できます。' },
     { q: '5つのビュー（日・週・時間・月・年）の使い分けは？', a: '「日」は今日に集中、「週」は1週間の消化、「時間」は時間割で空きを見る、「月」は全体、「年」はざっくり。上のタブで切り替えます。', more: '使わないビューは設定 →「見た目・表示」→「表示する項目」で隠せます（データは消えません）。' },
+    { q: 'iPhoneをロック中にも通知を受けるには？', a: 'タイマー終了の通知でショートカットの手順を開きます。設定後に集中画面から残り秒数を時計へ渡し、開始を確認します。', more: '記念日は「大切な日の通知」でカレンダー用に保存し、対応アプリに取り込みます。変更は自動反映されません。' },
     { q: 'タイマーの使い方は？', a: 'タスクの▶から集中タイマーを開けます。所要時間がなくても、時間を選ぶかカウントアップで計れます。完了すると、実際にかかった時間で開始・終了時刻を自動で記録します。', more: '同時に動かせるタイマーは1つ。アプリを閉じても続き、開き直すと残り時間が復元されます。' },
     { q: 'サブ項目（詳細）って何？', a: '大きなタスクの中に小さな項目をぶら下げられます。例：「読書」の中に本の名前。作成・編集画面で追加でき、チェックで1つずつ完了できます。', more: 'サブ項目はNotion連携にも反映されます（メモ欄に「【タスク名｜詳細】」の形で）。' },
     { q: 'ルーティン（習慣）は？', a: '毎日・平日・曜日ごとなど、繰り返すことをまとめて管理できます。達成を続けると連続記録が伸びます。', more: '「タスク型」（歯みがき等の習慣）と「予定型」（出勤・休み等）があります。やめるときは「今日以降だけやめる（過去は残す）」も選べます。' },
@@ -2746,8 +2747,8 @@ const HELP_FAQ = [
     { q: 'Buddyの送信内容や会話は残る？', a: 'AIに送るのは入力した文章と直近のAI会話、名前・呼ばれ方・口調です。日記・予定・写真や端末内のやり取りを自動で送りません。', more: '会話は画面を閉じると消えます。AIが使えない場合は同意を外して端末内の応答に切り替えられます。' },
   ]],
   ['共有・同期（家族や友達と）', [
-    { q: '写真と一緒に思い出だけを共有したい', a: '設定 → 連携・同期 → 思い出シェアカレンダーから作成し、参加してほしい人を招待します。作成・参加すると「思い出」を開けます。', more: '参加者はログインし、設定 → 連携・同期 → 共有カレンダーの「招待コードで参加」へ。参加直後は編集できます。写真は1件4枚、カレンダー全体で100枚まで。メモを「共有しない」にしても写真は共有されます。' },
-    { q: '家族や友達と一緒に使える？', a: '使えます。アプリのURLを教えれば、相手も自分のデータで独立して使えます。', more: '予定を「一緒に見る」には共有カレンダー機能を使います（設定 →「連携・同期」→「共有カレンダー」で作成し、招待コードを渡す）。' },
+    { q: '写真と一緒に思い出だけを共有したい', a: '設定 → 連携・同期 → 思い出シェアカレンダーから作成し、参加してほしい人を招待します。作成・参加すると「思い出」を開けます。', more: '参加者はログインし、設定 → 連携・同期 → 共有カレンダーの「招待コードで参加」へ。先にオーナーに参加IDを登録してもらいます。参加直後は閲覧専用です。写真は1件4枚、カレンダー全体で100枚まで。メモを「共有しない」にしても写真は共有されます。' },
+    { q: '家族や友達と一緒に使える？', a: '使えます。アプリのURLを教えれば、相手も自分のデータで独立して使えます。', more: '予定を「一緒に見る」には共有カレンダー機能を使います（設定 →「連携・同期」→「共有カレンダー」で作成し、参加IDを登録して招待コードを渡す）。' },
     { q: 'リンクを共有したら個人情報は漏れない？', a: '共有先にご注意ください。友達調整ではリンクを知る全員が予定名、候補日時、ニックネーム、○×、備考、確定日時を確認できます。', more: 'プロフィール帳の本人記入リンクも、リンクを知る人が回答を読めます。共有カレンダーは参加者に予定の内容が見えます。' },
     { q: '無料のまま何人まで使える？', a: '友達調整は1リンクあたり1〜30人です。サービス全体の無料枠は、人数だけでなく読み書きの回数や保存量で変わります。', more: '' },
     { q: 'クラウド同期は安全？', a: 'ログインはGoogleの仕組みを使い、パスワードはアプリ側で保持しません。自分のデータは自分だけが読み書きできるよう、サーバー側のルールで守られています。', more: 'Notionのトークンなどの秘密情報は、ブラウザではなくサーバー（Cloudflare Worker）にだけ保存され、外に出ません。' },
@@ -2757,6 +2758,7 @@ const HELP_FAQ = [
     { q: 'Googleに送られるのはどれ？くりかえしも送られる？', a: '「これをGoogleカレンダーにも登録する」をオンにした単発の予定・タスクだけです。毎日・毎週などのくりかえしは対象外で、オンにしても送られません。', more: 'タスクもGoogle側では「予定」として入ります。設定 → Googleカレンダー連携の「新しい予定・タスクを、はじめからGoogleにも登録する」をオンにすると、追加画面のスイッチが最初からオンになります（1件ずつオフにもできます）。' },
     { q: '日をまたぐ予定はGoogleでも1本になる？', a: 'なります。終了日を入れた終日の予定は、Googleでも開始日〜終了日の1本の帯で入ります。時刻つきで終了が開始より前のとき（22:00〜01:00 など）は、翌日の終了として入ります。', more: '時刻を決めた予定・タスクは、Googleにもまったく同じ時刻で入ります。開始時刻だけのときは開始〜1時間後になります（タイマーの「所要時間」は使いません）。' },
     { q: 'Googleに送られないものは？', a: '日記・詳細（サブ項目）・リンク・色・カレンダーの分類・完了状態は送られません。タイトル・場所・メモ・誰と、は送られます（メモと誰とはGoogleの「説明」に入ります）。', more: 'Google側で予定を消したり変えたりしても、アプリには戻ってきません（アプリ→Googleの一方通行です）。逆にGoogleの予定はカレンダーに表示されますが、アプリからは編集・削除できません。' },
+    { q: 'Notionの設定なしで日記を使いたい', a: '設定 → Notion連携 → 日記をテキストで書き出す。期間を選ぶと、原文を確認して保存できます。', more: '最初は日記だけです。ひとこと・睡眠・完了件数も選べます。バックアップ全体を外部に渡す必要はありません。' },
     { q: 'Notionに記録を残せる？', a: '残せます。設定 →「連携・同期」→「Notion連携」から、日記・メモ・できたこと・睡眠を1日1ページで自動保存できます。', more: 'Notion連携には各自のNotionデータベースと、中継用の無料Cloudflare Workerの用意が必要です。手順はアプリ内の案内とリポジトリの notion-worker.js に書いてあります。' },
     { q: 'Notion連携は友達も同じ設定が必要？', a: 'はい。Notion連携は一人ひとりが自分のNotionと自分のWorkerを用意する必要があります。', more: 'あなたのWorkerを他の人が使うと、あなたのNotionに書き込まれてしまうため、各自が自分の分をセットアップします。' },
   ]],
@@ -6542,6 +6544,7 @@ function updateTimerUI() {
     focus.classList.toggle('is-finished', r.finished);
     $('#timer-toggle').innerHTML = (r.paused || r.finished) ? ICONS.play : ICONS.pause;
     $('#timer-plus1').hidden = r.mode === 'countup';
+    $('#clock-start').hidden = !$('#clock-option').checked || r.mode === 'countup' || r.paused || r.finished || !rem;
     $('#focus-set').textContent = r.mode === 'countup' ? (r.paused ? 'カウントアップ · 一時停止中' : 'カウントアップ') : r.finished
       ? 'おつかれさま！'
       : `SET ${Math.round(r.totalMs / 60000)}分${r.time ? ` ・ ${r.time}` : ''}`;
@@ -8379,6 +8382,41 @@ function shItemsFor(code) { // 共有ドキュメントに入れる形（calenda
   };
 }
 
+function sharedSignature(data) {
+  return JSON.stringify([data.tasks || [], data.events || []], (_, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.keys(v).sort().map(k => [k,v[k]])) : v);
+}
+async function acceptSharedSnapshot(code, data, current) {
+  if (!current() || !TaskareVault.ok() || TaskareVault.needsReview()) return;
+  if (!Array.isArray(data.tasks) || !Array.isArray(data.events)) throw Error('invalid shared data');
+  const local = shItemsFor(code);
+  const before = sharedSignature(local);
+  const incoming = sharedSignature(data);
+  const prior = shSnap[code];
+  if (before !== incoming && (local.tasks.length || local.events.length || prior)) {
+    if (prior === incoming) {
+      const cache = db.sharedCache[code];
+      if (cache) {
+        cache.members = data.members || {};
+        cache.role = data.ownerUid === myUid() ? 'owner' : data.members?.[myUid()]?.role || 'viewer';
+        persistLocal();
+        renderAll();
+      }
+      return;
+    }
+    await TaskareVault.protect('shared');
+    if (!current() || sharedSignature(shItemsFor(code)) !== before || prior !== shSnap[code]) return;
+    if ((!prior || before !== prior) && !confirm('端末と共有カレンダーの記録が異なります。端末の控えを保存しました。共有側の内容を表示しますか？ キャンセルすると送信を停止します。')) {
+      delete shSnap[code];
+      shUnsubs[code]?.();
+      delete shUnsubs[code];
+      flashToast('共有の同期を停止しました。再読み込みの前にバックアップを保存してください');
+      return;
+    }
+  }
+  shApplyRemote(code, data);
+}
 function shApplyRemote(code, data) {
   const isOwner = fbUser && data.ownerUid === fbUser.uid;
   const me = fbUser && (data.members || {})[fbUser.uid];
@@ -8412,7 +8450,7 @@ function shApplyRemote(code, data) {
   };
   db.tasks = db.tasks.filter((t) => t.calendarId !== calId).concat((data.tasks || []).map(tag));
   db.events = db.events.filter((e) => e.calendarId !== calId).concat((data.events || []).map(tag));
-  shSnap[code] = JSON.stringify([data.tasks || [], data.events || []]);
+  shSnap[code] = sharedSignature(data);
   if (db.settings.mirrorShared) syncSharedMirrors(code); // 相手の変更も控えに反映
   persistLocal(); // save()にしない（クラウド押し上げのループを避ける）
   renderAll();
@@ -8420,16 +8458,31 @@ function shApplyRemote(code, data) {
 
 function shListen(code) {
   if (shUnsubs[code] || !fbReady || !fbUser) return;
-  shUnsubs[code] = shDocRef(code).onSnapshot((snap) => {
-    if (!snap.exists) { // オーナーが削除した
-      const title = (db.sharedCache[code] || {}).title || code;
-      shLeaveLocal(code);
-      flashToast(`共有カレンダー「${title}」は削除されました`);
-      renderAll();
+  const uid = myUid();
+  let serial = 0;
+  const unsubscribe = shDocRef(code).onSnapshot({includeMetadataChanges:true}, (snap) => {
+    if (snap.metadata?.fromCache || snap.metadata?.hasPendingWrites) return;
+    const ticket = ++serial;
+    const current = () => uid === myUid() && ticket === serial && shUnsubs[code] === unsubscribe && db.sharedJoined.includes(code);
+    if (!snap.exists) {
+      delete shSnap[code];
+      flashToast('共有先を確認できません。端末の記録を残して送信を停止しました');
       return;
     }
-    shApplyRemote(code, snap.data());
-  }, (err) => { console.warn('shared listen failed', code, err); });
+    acceptSharedSnapshot(code,snap.data(),current).catch(() => {
+      if (!current()) return;
+      delete shSnap[code];
+      flashToast('安全に控えを作れないため、共有の更新を保留しました');
+    });
+  }, (err) => {
+    delete shUnsubs[code];
+    delete shSnap[code];
+    if (err.code === 'permission-denied') {
+      if (db.sharedCache[code]) db.sharedCache[code].role = 'viewer';
+      flashToast('共有へのアクセスが停止しました。端末の控えは残っています');
+    }
+  });
+  shUnsubs[code] = unsubscribe;
 }
 function shListenAll() { db.sharedJoined.forEach(shListen); }
 function shUnlistenAll() {
@@ -8464,10 +8517,20 @@ async function shPush(code) {
   const c = db.sharedCache[code];
   if (!fbReady || !fbUser || !c || c.role === 'viewer') return;
   const { tasks, events } = shItemsFor(code);
-  const j = JSON.stringify([tasks, events]);
-  if (shSnap[code] === j) return; // 変わっていなければ書かない（無料枠にやさしく）
+  const j = sharedSignature({tasks, events});
+  if (!shSnap[code] || shSnap[code] === j) return; // 変わっていなければ書かない（無料枠にやさしく）
   const updatedAt = Date.now();
-  await shDocRef(code).update({ tasks, events, updatedAt });
+  const ref = shDocRef(code);
+  const prior = shSnap[code];
+  const uid = myUid();
+  await window.firebase.firestore().runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists || uid !== myUid() || db.sharedCache[code] !== c ||
+        prior !== shSnap[code] || sharedSignature(snap.data()) !== prior ||
+        sharedSignature(shItemsFor(code)) !== j || !TaskareVault.ok() || TaskareVault.needsReview()) throw Error('shared changed');
+    tx.update(ref,{ tasks, events, updatedAt });
+  });
+  if (uid !== myUid() || db.sharedCache[code] !== c || shSnap[code] !== prior) return;
   shSnap[code] = j;
   c.updatedAt = updatedAt;
   persistLocal();
@@ -8494,7 +8557,7 @@ async function shCreate(title, kind = 'plan') {
     db.sharedCache[code] = { title, color: data.color, kind: data.kind, ownerUid: fbUser.uid, members: {}, role: 'owner', updatedAt: data.updatedAt };
     save();
     shListen(code);
-    flashToast(`「${title}」を作成しました。招待コードを共有してね`);
+    flashToast(`「${title}」を作成しました。参加IDを登録してから招待してね`);
     if (mem) setScreen('memories'); else renderAll();
   } catch (err) { console.warn(err); flashToast('作成できませんでした'); }
 }
@@ -8502,22 +8565,29 @@ async function shCreate(title, kind = 'plan') {
 async function shJoin(codeRaw) {
   const code = (codeRaw || '').trim().toUpperCase();
   if (!code) return;
-  if (db.sharedJoined.includes(code)) { flashToast('参加済みです'); return; }
+  if (db.sharedJoined.includes(code)) {
+    if (!shUnsubs[code] && fbUser && navigator.onLine) {
+      shListen(code);
+      flashToast('共有の権限と記録を再確認します');
+    } else flashToast('参加済みです');
+    return;
+  }
   if (!navigator.onLine) { flashToast('オフラインです'); return; }
   if (!(await ensureFirebase()) || !fbUser) { flashToast('先にGoogleでログインしてね'); return; }
   try {
-    const snap = await shDocRef(code).get();
+    const snap = await shDocRef(code).get({source:'server'});
     if (!snap.exists) { flashToast('その招待コードは見つかりませんでした'); return; }
     const data = snap.data();
     if (data.ownerUid !== fbUser.uid && !(data.members || {})[fbUser.uid]) {
-      await shDocRef(code).update({ [`members.${fbUser.uid}`]: { role: 'editor', email: fbUser.email || '' } });
+      flashToast('先にオーナーに参加IDを登録してもらってください');
+      return;
     }
     db.sharedJoined.push(code);
     save();
     shListen(code);
     flashToast(`「${data.title}」に参加しました`);
     renderAll();
-  } catch (err) { console.warn(err); flashToast('参加できませんでした（コードを確認してね）'); }
+  } catch (err) { console.warn(err); flashToast('参加IDの登録と招待コードを確認してください'); }
 }
 
 /* オーナー: メンバーの権限変更（editor/viewer）・解除（null） */
@@ -8559,6 +8629,37 @@ async function shLeave(code) {
 
 const ROLE_LABEL = { owner: 'オーナー', editor: '編集可', viewer: '閲覧専用' };
 
+function showMemberId(wrap) {
+  const uid = myUid();
+  if (!uid) return;
+  const copy = el('button','cta ghost','自分の参加IDをコピー');
+  copy.type = 'button';
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(uid); flashToast('参加IDをコピーしました'); }
+    catch { prompt('この参加IDをコピーしてください',uid); }
+  };
+  wrap.append(copy,el('p','hint','参加IDはアカウント固有です。信頼できるオーナーだけに伝えてください。'));
+}
+function memberInvite(code) {
+  const button = el('button','cta ghost','参加IDで招待する');
+  button.type = 'button';
+  button.onclick = async () => {
+    const uid = (prompt('相手から受け取った参加IDを貼り付けてください') || '').trim();
+    if (!uid) return;
+    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(uid) || uid === myUid()) return flashToast('相手の参加IDを確認してください');
+    if (!confirm('参加ID ' + uid + ' に、このカレンダーの過去の記録と写真を含む閲覧を許可しますか？')) return;
+    const ref = shDocRef(code);
+    try {
+      await window.firebase.firestore().runTransaction(async tx => {
+        const doc = (await tx.get(ref)).data();
+        if (!doc || !myUid() || doc.ownerUid !== myUid() || Object.hasOwn(doc.members,uid)) throw Error('membership');
+        tx.update(ref,new window.firebase.firestore.FieldPath('members',uid),{role:'viewer'});
+      });
+      flashToast('閲覧を許可しました。相手に招待コードを伝えてください');
+    } catch { flashToast('登録済みの参加IDか、接続と権限を確認してください'); }
+  };
+  return button;
+}
 function renderSharedCard() {
   const wrap = $('#shared-body');
   if (!wrap) return;
@@ -8567,6 +8668,7 @@ function renderSharedCard() {
     wrap.append(el('p', 'hint', '上の「アカウントと同期」からGoogleでログインすると使えます。'));
     return;
   }
+  showMemberId(wrap);
   const dark = effectiveDark();
   for (const code of db.sharedJoined) {
     if (isMemCode(code)) continue; // 思い出シェアカレンダーは専用のカードで管理する
@@ -8588,10 +8690,10 @@ function renderSharedCard() {
     row.append(codeRow);
     if (c.role === 'owner') {
       const members = Object.entries(c.members || {});
-      if (!members.length) row.append(el('p', 'hint', 'まだメンバーはいません。招待コードを伝えてね。'));
+      row.append(memberInvite(code));
       for (const [uid, m] of members) {
         const mr = el('div', 'sh-member');
-        mr.append(el('span', 'sh-email', m.email || 'メンバー'));
+        mr.append(el('span', 'sh-email', m.email || '参加ID …' + uid.slice(-8)));
         const sel = document.createElement('select');
         for (const [v, label] of [['editor', '編集可'], ['viewer', '閲覧専用'], ['remove', '解除（非表示）']]) {
           const o = document.createElement('option');
@@ -8868,7 +8970,7 @@ function memApplySheetPhotos(ref, code, list) {
         console.warn(err);
         // ルール未更新だと permission-denied になるので、原因が分かる文言にする
         flashToast(fbErrCode(err).includes('permission')
-          ? '写真を保存できません（Firebaseのルールに photos の許可を追加してね）'
+          ? '写真を保存できません。編集権限と共有設定を確認してください'
           : '写真を保存できませんでした');
       }
     }
@@ -9181,10 +9283,10 @@ function renderMemCalCard() {
 
     if (c.role === 'owner') {
       const members = Object.entries(c.members || {});
-      if (!members.length) row.append(el('p', 'hint', 'まだメンバーはいません。招待コードを伝えてね。'));
+      row.append(memberInvite(code));
       for (const [uid, m] of members) {
         const mr = el('div', 'sh-member');
-        mr.append(el('span', 'sh-email', m.email || 'メンバー'));
+        mr.append(el('span', 'sh-email', m.email || '参加ID …' + uid.slice(-8)));
         const sel = document.createElement('select');
         for (const [v, label] of [['editor', '書き込める'], ['viewer', '見るだけ'], ['remove', '解除（非表示）']]) {
           const o = document.createElement('option');

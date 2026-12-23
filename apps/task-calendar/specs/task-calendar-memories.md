@@ -72,18 +72,9 @@
 
 写真・スタンプ・コメントは共有カレンダー側の持ち物なので、控え（`MIRROR_SKIP`）には写さない。共有をやめると本文・詳細は自分の予定として残るが、写真は残らない。
 
-## 3. Firestoreセキュリティルール（追加分）
+## 3. Firestoreセキュリティルール
 
-親の `shared/{calId}` と同じ「招待コードを知っている＝アクセスできる」モデルに合わせる。
-
-```
-match /shared/{calId}/photos/{photoId} {
-  allow read: if request.auth != null;
-  allow write: if request.auth != null;
-}
-```
-
-**このルールを追加しないと写真の保存が `permission-denied` になる。** その場合はアプリ側で「Firebaseのルールに photos の許可を追加してね」とトーストで案内する。
+v133以降は [共有仕様](task-calendar-firebase-sync.md) の shared ブロックに統一する。写真の読み取りにはメンバー権限、追加には編集権限を要求する。削除はオーナーか投稿した編集者のみ。既存の全ログイン利用者を許可するルールを併設しない。
 
 ## 4. 画面
 
