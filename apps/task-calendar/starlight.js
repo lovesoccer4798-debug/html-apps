@@ -11,6 +11,13 @@ const Starlight = (() => {
     id,name,sub,bg,accent,night,moonlight,haze,gleam,stars:true,
     preview:`radial-gradient(ellipse at 75% 30%, ${haze}, ${night} 78%)`
   }));
+  const daylight = {
+    sidereal:['#71baff','#bdeeff','#5587ef','#1555ba','#fff7bb'],
+    velvet:['#ff8eb0','#ffd5aa','#f163a2','#a20f54','#ffeb93'],
+    firefly:['#51d6b3','#c0f498','#29aeaf','#00644e','#fbff74'],
+    mimosa:['#ffba35','#fff29a','#ff9950','#9a4800','#fffbdf'],
+    iris:['#a899ff','#f8caff','#9274f5','#552685','#96faff'],
+  };
   const timers = {polaris:'sidereal',petal:'velvet',ember:'firefly'};
   const tau = Math.PI*2, sin=Math.sin, cos=Math.cos;
   const root=document.documentElement, focus=document.getElementById('focus');
@@ -40,14 +47,22 @@ const Starlight = (() => {
   const sprites=new Map();
   function draw(c,p,w,h,t,dark,timer,mini=false) {
     const key=p.id+dark;
-    const colors=dark?[p.moonlight,p.gleam,'#ffffff']:[p.accent,'#ffffff',p.haze];
+    const [sky,sun,horizon,ink,spark]=daylight[p.id];
+    const colors=dark?[p.moonlight,p.gleam,'#ffffff']:[ink,spark,'#ffffff'];
     if(!sprites.has(key)) sprites.set(key,colors.map((color,i)=>sprite(color,i===1)));
     const stamps=sprites.get(key);
     const scale=mini ? .28 : Math.min(1.4,Math.min(w,h)/365);
     const arc=p.id==='sidereal', rose=p.id==='velvet', swirl=p.id==='iris';
     const crest=timer ? .203 : (h>w ? .605 : .38);
     c.globalAlpha=1;
-    c.fillStyle=dark?p.night:p.bg;
+    if(dark) c.fillStyle=p.night;
+    else {
+      const skyWash=c.createLinearGradient(0,0,w*.65,h);
+      skyWash.addColorStop(0,sky);
+      skyWash.addColorStop(.42,sun);
+      skyWash.addColorStop(1,horizon);
+      c.fillStyle=skyWash;
+    }
     c.fillRect(0,0,w,h);
     function veil(x,y,r,color,opacity) {
       const g=c.createRadialGradient(x,y,0,x,y,r);
@@ -56,8 +71,8 @@ const Starlight = (() => {
       c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);
     }
     const width=Math.max(w,h*.8);
-    veil(w*(arc?.5:.79+.12*sin(t*.15)),h*(arc?crest:.19+.09*cos(t*.21)),width*.72,p.haze,dark ? (arc ? .32 : .66) : .22);
-    veil(w*(.18+.16*cos(.13*t)),h*.86,width*.57,colors[1],dark ? (arc ? .045 : .14) : .12);
+    veil(w*(arc?.5:.79+.12*sin(t*.15)),h*(arc?crest:.19+.09*cos(t*.21)),width*.72,dark?p.haze:horizon,dark ? (arc ? .32 : .66) : .48);
+    veil(w*(.18+.16*cos(.13*t)),h*.86,width*.57,colors[1],dark ? (arc ? .045 : .14) : .24);
     if(rose) {
       const point=(i,j)=>[w*(i+.31*sin(3*i+j*9))/7,h*(.79+j*.075+.049*sin(i*1.6+t*.19+j)+.04*cos(i*.76-j))];
       c.beginPath();
@@ -88,7 +103,19 @@ const Starlight = (() => {
       x*=w;y*=h;
       const tint=i%9===0?1:i%3===0?2:0;
       const size=scale*(.55+b*b*1.7);
-      c.globalAlpha=pulse*(dark ? .95 : .78);
+      c.globalAlpha=dark ? pulse*.95 : .28+pulse*.72;
+      if(!dark && i%(arc || swirl ? 43 : 13)===0) {
+        const r=scale*(2.5+4*pulse);
+        c.fillStyle=i%2 ? spark : '#fff';
+        c.beginPath();
+        c.moveTo(x,y-r*1.5);
+        c.quadraticCurveTo(x,y,x+r,y);
+        c.quadraticCurveTo(x,y,x,y+r*1.5);
+        c.quadraticCurveTo(x,y,x-r,y);
+        c.quadraticCurveTo(x,y,x,y-r*1.5);
+        c.fill();
+        continue;
+      }
       if(i%(arc || swirl ? 29 : 7)===0) {
         const radius=scale*(arc?4+z*8:5+z*z*(rose?27:18));
         const mist=rose && i%3===0;
@@ -153,7 +180,7 @@ const Starlight = (() => {
     const thumb=document.createElement('canvas');
     thumb.width=220;thumb.height=100;
     const brush=thumb.getContext('2d');
-    if(brush) draw(brush,p,220,100,0,true,false,true);
+    if(brush) draw(brush,p,220,100,0,root.dataset.appearance==='dark',false,true);
     sw.append(thumb);
   }
   return {palettes,sample};

@@ -767,6 +767,7 @@ const TaskareVault = (() => {
   }
   return {protect,load,store,boot,schedule,sync,enabled,stop,backup,restore,describe,panel,pack,plan,
     book:()=>ledger, writeLedger,toggle:on=>store(db,ledger,{...meta,confirmSync:on}),
+    linked:uid=>!!uid && meta.owner===uid,
     validOwner:(uid,email)=>meta.owner?meta.owner===uid:!db.settings.syncUser?.email||db.settings.syncUser.email===email,ok:()=>!blocked,
     needsReview:()=>restoring || !!meta.review};
 })();

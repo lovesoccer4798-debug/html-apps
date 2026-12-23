@@ -5,6 +5,7 @@
 > 詳細は書かない — このファイルは薄い索引に保ち、詳細は各タスクファイルの作業ログに書く。
 
 - **最終更新**: 2026-12-23
+- **TaskARE v132**　光の粒・表示整理・同名検索・話し方と[新規同期の確認](../docs/adr/20261223-task-calendar-private-sync.md)を隔離検証。本文暗号化は試験のみ。実機・本番は未確認。
 - **TaskARE v131**　[表示整理・振り返り・人物検索](../apps/task-calendar/specs/task-calendar-personal-start.md)。隔離検証済み。公開・実機・本番権限は未確認。試用拡大前に共有権限を要確認。
 - **TaskARE v130**　[プロフ帳の操作欄](../apps/task-calendar/specs/task-calendar-people.md)。スマホ・PC幅で選択と名前一覧の分離を確認。実機と公開は未確認。
 - **TaskARE v129**　[プロフ編集時の同期確認](../docs/adr/20261222-task-calendar-profile-review.md)。通知の反復を再現し、分割保存と2端末の編集を隔離検証。公開と実機確認は未実施。
