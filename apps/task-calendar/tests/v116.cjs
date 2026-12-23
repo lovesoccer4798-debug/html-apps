@@ -63,7 +63,7 @@ const { chromium } = require('playwright');
     assert.deepEqual(fails,[]);
     await page.evaluate(() => { db.settings.palette='woodland'; applyPalette(); });
     await shot('forest116');
-    await open(); await panel('palette'); await click('#design-categories button:first-child');
+    await open(); await panel('palette'); await page.locator('#design-categories button').filter({hasText:'すりガラス'}).click();
     await click('[data-material="waterglass"]'); await click('#design-done');
     for (const theme of ['light','dark']) {
       const gradients = [];
