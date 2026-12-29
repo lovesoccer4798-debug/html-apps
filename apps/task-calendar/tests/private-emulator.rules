@@ -1,0 +1,49 @@
+// Emulator fixture only. Insert inside /databases/{database}/documents.
+function legacyWritable(uid) {
+  return !existsAfter(/databases/$(database)/documents/privateTrial/$(uid));
+}
+match /privateTrial/{uid} {
+  function ownerOnly() {
+    return request.auth != null && request.auth.uid == uid;
+  }
+  function rootPath() {
+    return /databases/$(database)/documents/privateTrial/$(uid);
+  }
+  function validHead() {
+    let e = request.resource.data;
+    let archive = /databases/$(database)/documents/privateTrial/$(uid)/versions/$(e.hash);
+    return e.keys().hasOnly(['format','rev','count','hash','at','legacyRev','previous'])
+      && e.format == 2 && e.rev is int && e.at is int && e.legacyRev is int
+      && e.hash.matches('[a-f0-9]{64}') && e.count is int && e.count in [1,2]
+      && !exists(archive) && getAfter(archive).data == e
+      && getAfter(/databases/$(database)/documents/privateTrial/$(uid)/versions/$(e.hash)/parts/0).data.rev == e.rev
+      && (e.count == 1 || getAfter(/databases/$(database)/documents/privateTrial/$(uid)/versions/$(e.hash)/parts/1).data.rev == e.rev);
+  }
+  function matchesOld() {
+    let old = /databases/$(database)/documents/taskareVaults/$(uid);
+    return request.resource.data.legacyRev == (exists(old) ? get(old).data.rev : 0);
+  }
+  allow get: if ownerOnly();
+  allow create: if ownerOnly() && request.resource.data.rev == 1
+    && request.resource.data.previous == '' && matchesOld() && validHead();
+  allow update: if ownerOnly() && request.resource.data.rev == resource.data.rev + 1
+    && request.resource.data.previous == resource.data.hash
+    && request.resource.data.legacyRev == resource.data.legacyRev && validHead();
+  match /versions/{hash} {
+    function creatingVersion() {
+      return getAfter(rootPath()).data.hash == hash
+        && (!exists(rootPath()) || get(rootPath()).data.hash != hash);
+    }
+    allow get: if ownerOnly();
+    allow create: if ownerOnly() && creatingVersion() && request.resource.data == getAfter(rootPath()).data;
+    match /parts/{i} {
+      allow get: if ownerOnly();
+      allow create: if ownerOnly() && creatingVersion()
+        && (i == '0' || (i == '1' && getAfter(rootPath()).data.count == 2))
+        && request.resource.data.keys().hasOnly(['rev','body'])
+        && request.resource.data.rev == getAfter(rootPath()).data.rev
+        && request.resource.data.body is string && request.resource.data.body.size() > 0
+        && request.resource.data.body.size() <= 850000;
+    }
+  }
+}
