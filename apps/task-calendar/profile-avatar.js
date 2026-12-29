@@ -92,7 +92,8 @@ function profileAvatarPicker(name, prof) {
     note.textContent = '写真を準備中…';
     try {
       const key = 'avatar-' + crypto.randomUUID();
-      const blob = await vbShrink(photo,320,true);
+      const blob = await cropProfilePhoto(photo);
+      if (!blob) { note.textContent = '写真の変更をキャンセルしました。'; return; }
       await vbPut(key,blob);
       if (!box.isConnected || db.peopleProfiles?.[name] !== prof) {
         await vbDel(key);
@@ -162,20 +163,29 @@ function viewProfileImage(name,src) {
   minus.setAttribute('aria-label','縮小'); plus.setAttribute('aria-label','拡大');
   reset.setAttribute('aria-label','元の大きさに戻す');
   stage.append(image); bar.append(minus,reset,plus); body.append(stage,bar);
+  attachAvatarGestures({stage,image,minus,reset,plus});
+  dialog.onclick=e=>{
+    if (e.target!==dialog) return;
+    const r=dialog.getBoundingClientRect();
+    if (e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom) close();
+  };
+}
+
+function attachAvatarGestures({stage,image,minus,reset,plus},aspect=1) {
   const points=new Map();
   let scale=1,x=0,y=0;
   const bound=(n,max)=>Math.max(-max,Math.min(max,n));
   function draw(next,dx=0,dy=0) {
     const size=stage.clientWidth;
     scale=Math.max(1,Math.min(4,next));
-    const max=size*(scale-1)/2;
-    x=bound(x+dx,max); y=bound(y+dy,max);
-    image.style.transform='translate('+x+'px,'+y+'px) scale('+scale+')';
+    x=bound(x+dx/size,(Math.max(1,aspect)*scale-1)/2);
+    y=bound(y+dy/size,(Math.max(1,1/aspect)*scale-1)/2);
+    image.style.transform='translate('+x*size+'px,'+y*size+'px) scale('+scale+')';
     reset.textContent=Math.round(scale*100)+'%';
     minus.disabled=scale===1; plus.disabled=scale===4;
   }
   minus.onclick=()=>draw(scale-.5); plus.onclick=()=>draw(scale+.5);
-  reset.onclick=()=>draw(1);
+  reset.onclick=()=>{ x=y=0; draw(1); };
   stage.ondblclick=()=>draw(scale>1?1:2);
   stage.onpointerdown=e=>{
     if (points.size>=2) return;
@@ -191,10 +201,45 @@ function viewProfileImage(name,src) {
     if (distance(old)>1) draw(scale*distance(e)/distance(old));
   };
   stage.onpointerup=stage.onpointercancel=stage.onlostpointercapture=e=>points.delete(e.pointerId);
-  dialog.onclick=e=>{
-    if (e.target!==dialog) return;
-    const r=dialog.getBoundingClientRect();
-    if (e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom) close();
-  };
   draw(1);
+  return ()=>({x,y,scale});
+}
+
+async function cropProfilePhoto(file) {
+  const image=new Image(), url=URL.createObjectURL(file);
+  try {
+    image.src=url;
+    await image.decode();
+    const w=image.naturalWidth,h=image.naturalHeight;
+    if (!w || !h) throw Error('empty image');
+    const {dialog,body,close}=openUtilityDialog('写真を切り抜く');
+    dialog.classList.add('avatar-viewer','avatar-crop');
+    const stage=el('div','avatar-stage'), bar=el('div','avatar-controls');
+    const minus=el('button','pill-btn','−'), reset=el('button','pill-btn','100%'), plus=el('button','pill-btn','＋');
+    minus.setAttribute('aria-label','縮小'); plus.setAttribute('aria-label','拡大');
+    reset.setAttribute('aria-label','位置と倍率を戻す');
+    const accept=el('button','cta crop-accept','この範囲で保存');
+    image.draggable=false; image.alt='切り抜き範囲';
+    image.style.width=Math.max(1,w/h)*100+'%';
+    image.style.height=Math.max(1,h/w)*100+'%';
+    stage.append(image); bar.append(minus,reset,plus);
+    body.append(stage,el('small','','ドラッグで位置を調整。ピンチまたは＋と−で拡大・縮小できます。'),bar,accept);
+    const position=attachAvatarGestures({stage,image,minus,reset,plus},w/h);
+    const observer=new ResizeObserver(()=>{ const {x,y,scale}=position();
+      image.style.transform='translate('+x*stage.clientWidth+'px,'+y*stage.clientWidth+'px) scale('+scale+')';
+    });
+    observer.observe(stage);
+    let crop;
+    await new Promise(resolve=>{
+      dialog.addEventListener('close',resolve,{once:true});
+      accept.onclick=()=>{ crop=position(); close(); };
+    });
+    observer.disconnect();
+    if (!crop) return null;
+    const side=Math.min(w,h)/crop.scale, canvas=document.createElement('canvas');
+    canvas.width=canvas.height=Math.max(1,Math.min(320,Math.round(side)));
+    canvas.getContext('2d').drawImage(image,(w-side)/2-crop.x*side,(h-side)/2-crop.y*side,
+      side,side,0,0,canvas.width,canvas.height);
+    return await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('encode failed')),'image/webp',.82));
+  } finally { URL.revokeObjectURL(url); }
 }
