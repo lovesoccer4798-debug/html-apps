@@ -33,10 +33,11 @@
   // Only appearance fields may cross the backup / favorite boundary.
   function snapshot(source) {
     const defaults = { palette: '', theme: 'auto', toggleAnimal: selectedSwitch(source), styleVariant: 'round', cardMaterial: 'auto', navStyle: 'auto', navIcons: 'standard', accent: 'green', font: 'gothic' };
-    return Object.fromEntries(Object.keys(labels).map(key => {
+    const look = Object.fromEntries(Object.keys(labels).map(key => {
       const value = key === 'palette' ? currentPalette(source) : source[key];
       return [key, typeof value === 'string' && Object.hasOwn(options[key], value) ? value : defaults[key]];
     }));
+    return {...look,systemUI:source.systemUI===true};
   }
   function favorites() {
     const list = db.settings.designFavorites;
@@ -63,7 +64,7 @@
     container.replaceChildren();
     const matches = f => {
       const look = snapshot(f.look);
-      return Object.keys(labels).every(k => look[k] === now[k]);
+      return Object.keys(look).every(k => look[k] === now[k]);
     };
     const current = list[db.settings.designFavoriteIndex];
     const activeIndex = current && matches(current) ? db.settings.designFavoriteIndex : list.findIndex(matches);
@@ -101,7 +102,7 @@
   function updateSummary() {
     const f = favorites()[editIndex];
     const look = snapshot(f && !$('#design-replace input').checked ? f.look : db.settings);
-    $('#design-summary').textContent = Object.keys(labels).map(k => options[k][look[k]]).join(' · ');
+    $('#design-summary').textContent = Object.keys(labels).map(k => options[k][look[k]]).join(' · ') + (look.systemUI ? ' · 専用UI' : '');
   }
   $('#design-replace input').onchange = updateSummary;
   function finish(list) {
@@ -135,7 +136,44 @@
     else { overwrite = editing = true; refresh(); $('#design-favorites button')?.focus(); }
   };
 
+  const systemGroup = 'デザインシステム';
+  const systemSwitch = button('', () => {
+    const previous = db.settings.systemUI;
+    db.settings.systemUI = !previous;
+    if (!save()) {
+      db.settings.systemUI = previous;
+      flashToast('設定を保存できませんでした');
+      return;
+    }
+    applyStyle(); renderAll(); refresh();
+  });
+  systemSwitch.id = 'system-ui';
+  systemSwitch.setAttribute('role','switch');
+  const caption = el('span');
+  const note = el('small');
+  caption.append(el('strong','','デザインシステムのUIを使う'),note);
+  systemSwitch.append(caption,el('span','system-knob'));
+  function refreshSystemSwitch() {
+    const selected = SystemPalettes.palettes.find(p=>p.id===currentPalette());
+    const on = db.settings.systemUI===true;
+    const inStyle = panel==='styleVariant';
+    const show = inStyle ? !!selected : panel==='palette' && category===systemGroup;
+    systemSwitch.hidden = !show;
+    if (show) {
+      const anchor = inStyle ? $('#style-seg') : $('#design-categories');
+      if (anchor.nextElementSibling!==systemSwitch) anchor.after(systemSwitch);
+      systemSwitch.setAttribute('aria-checked',String(on));
+      note.textContent = !selected ? '下の11種類から配色を選ぶと適用されます' :
+        on ? selected.name+' の形と操作感を適用中' : '日付・予定カード・ボタンの形と反応をテーマに合わせます';
+    }
+    for (const b of $('#style-seg').children) {
+      const active=!(on && selected) && b.dataset.styleOpt===(db.settings.styleVariant||'round');
+      b.classList.toggle('is-active',active);
+      b.setAttribute('aria-pressed',String(active));
+    }
+  }
   function filterCards() {
+    refreshSystemSwitch();
     for (const b of $('#design-categories').children) b.setAttribute('aria-pressed', String(b.textContent === category));
     $('#palette-grid').classList.toggle('compact', category === 'シンプル');
     for (const card of $('#palette-grid').children) {
@@ -306,7 +344,8 @@
     preview.dataset.mode = toggle.dataset.mode;
     for (const row of $('#design-menu').children) {
       const key = row.dataset.setting;
-      row.querySelector('.design-value').textContent = options[key][now[key]];
+      row.querySelector('.design-value').textContent = key==='styleVariant' && now.systemUI && categories[systemGroup].includes(now.palette)
+        ? 'デザインシステム' : options[key][now[key]];
     }
     for (const b of page.querySelectorAll('.theme-seg button')) b.setAttribute('aria-pressed', String(b.classList.contains('is-active')));
     filterCards();

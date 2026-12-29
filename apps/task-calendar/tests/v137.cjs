@@ -20,16 +20,15 @@ const path = require('node:path');
     await page.tap('[data-setting="palette"]');
     await page.locator('#design-categories button').filter({hasText:'デザインシステム'}).tap();
     const cards=page.locator('#palette-grid .palette-card:visible');
-    assert.equal(await cards.count(),10);
-    assert.equal(await cards.locator('.ds-pair span').count(),20);
+    assert.equal(await cards.count(),11);
+    assert.equal(await cards.locator('.ds-pair span').count(),22);
     if (process.env.SHOTS) await page.screenshot({path:'/tmp/ds137.png'});
-    for (let i=0;i<10;i++) {
+    for (let i=0;i<11;i++) {
       await cards.nth(i).click();
       assert.equal(await page.getAttribute('html','data-system'),await cards.nth(i).getAttribute('data-material'));
     }
     await page.tap('#design-done');
     await page.reload();
-    await page.locator('#tc-splash').waitFor({state:'hidden'});
     await page.locator('#tc-splash').waitFor({state:'hidden'});
     assert.equal(await page.getAttribute('html','data-system'),'primer');
     const ids=await page.evaluate(()=>SystemPalettes.palettes.map(p=>p.id));
@@ -54,6 +53,6 @@ const path = require('node:path');
     await page.evaluate(()=>{db.settings.palette='aquarium'; applyPalette();});
     assert.equal(await page.getAttribute('html','data-system'),null);
     assert.deepEqual(errors,[]);
-    console.log('PASS v137 10 previews, selection, persistence, 40 layouts, reset');
+    console.log('PASS v137 11 previews, selection, persistence, 44 layouts, reset');
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

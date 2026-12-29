@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v137';
+const APP_VERSION = 'v138';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -688,7 +688,9 @@ function applyFont() {
 }
 function applyStyle() { // スタイル変更（まる/カクカク/くっきり）
   const s = db.settings.styleVariant;
-  document.documentElement.dataset.style = ['square', 'crisp'].includes(s) ? s : 'round';
+  const root = document.documentElement;
+  root.dataset.style = root.dataset.system && db.settings.systemUI === true
+    ? 'system' : ['square', 'crisp'].includes(s) ? s : 'round';
 }
 // 配色テーマ（着せ替え）。未指定＝デフォルト（今のデザイン）。トークンの値だけ差し替える
 function illustratedPalette(id, name, sub, bg, accent, night, moonlight) {
@@ -811,6 +813,7 @@ function applyPalette() {
   document.documentElement.dataset.nav = ['glass','formal','line'].includes(nav) ? nav : palette?.glass ? 'glass' : 'formal';
   const root = document.documentElement;
   SystemPalettes.paint(root,palette);
+  applyStyle();
   root.toggleAttribute('data-starlight', !!palette?.stars);
   root.toggleAttribute('data-illustration', !!palette?.image || !!palette?.stars);
   for (const [key, value] of Object.entries({
@@ -1450,6 +1453,7 @@ function renderCal() {
   const eyebrow = $('#cal-eyebrow');
   const title = $('#cal-title-text');
   if (ui.view === 'day') eyebrow.dataset.short = toKey(c) === todayKey() ? 'Today' : WD_EN[c.getDay()]+' · '+(c.getMonth()+1)+'/'+c.getDate();
+  else if (ui.view === 'month') eyebrow.dataset.short = MONTH_EN[c.getMonth()].slice(0,3)+' '+c.getFullYear();
   else delete eyebrow.dataset.short;
   if (ui.view === 'year') {
     eyebrow.textContent = `YEAR ${c.getFullYear()}`;
@@ -2776,6 +2780,7 @@ const HELP_FAQ = [
   ['見た目・こまったとき', [
     { q: 'Buddyの見た目や名前を変えたい', a: '設定で「Buddy」を開き、相棒・名前・呼ばれ方・話し方を変えられます。自分のPNG・WebP画像（2MBまで）も使えます。', more: '画面に浮かぶ相棒はドラッグして移動できます。位置と画像はこのブラウザに保存されます。' },
     { q: '背景を自動で変えたい', a: '設定 → 見た目・表示 → デザイン・着せ替え → 配色デザイン → 背景の自動切り替えで、間隔を選んでから対象を選びます。', more: '3・6・12・24時間は設定時刻から、毎日・3日ごとは午前0時に切り替えます。閉じていた間の分は次に開いたときに反映します。手動で配色やお気に入りを選ぶと停止します。' },
+    { q: '配色に合わせてカレンダーやボタンの形も変えたい', a: 'デザイン・着せ替え → 配色デザイン → デザインシステムで配色を選び、「デザインシステムのUIを使う」をオンにします。', more: '対象の11種類だけで有効です。「スタイル」でも切り替えられ、オフにすると元の形に戻ります。' },
     { q: '動く星空や光の粒を背景に使いたい', a: '設定 → 見た目・表示 → デザイン・着せ替え → 配色デザイン → 光の粒から選べます。', more: '明るい配色と暗い配色で光の見え方が変わります。iPhoneの「視差効果を減らす」がオンなら静止画で表示します。' },
     { q: 'タイマーのデザインを変えたい', a: '設定 → 見た目・表示 → タイマーのデザインを開きます。分類名を開くと全20種類から選べます。「光の粒」には北極星、花霞、蛍の森があります。', more: '配色と別に選べます。カウントアップは標準のリング表示です。' },
     { q: '色やデザインを変えたい', a: '設定 → 見た目・表示 → デザイン・着せ替えで配色・フォント・形・アクセント・昼夜スイッチを変更できます。組み合わせはお気に入りに保存できます。', more: '春夏秋冬・風林火山は昼と夜で絵が変わります。全36配色で「カードの質感」をすりガラスにできます。「下部ナビ・アイコン」でバナーとアイコンを別々に選べます。右上の昼夜スイッチを長押しするとお気に入りを呼び出せます。' },
@@ -5265,6 +5270,7 @@ document.querySelectorAll('#zoom-seg button').forEach((b) => {
 document.querySelectorAll('#style-seg button').forEach((b) => {
   b.addEventListener('click', () => {
     db.settings.styleVariant = b.dataset.styleOpt;
+    db.settings.systemUI = false;
     save(); applyStyle(); renderAll();
   });
 });
