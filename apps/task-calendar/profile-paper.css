@@ -92,3 +92,8 @@ dialog.avatar-viewer { width:min(92vw,580px,calc(100dvh - 94px)); min-width:min(
 .avatar-controls { display:flex; align-items:center; justify-content:center; gap:10px; }
 .avatar-controls button { min-width:46px; min-height:44px; font-size:16px; }
 .avatar-controls button:disabled { opacity:.4; }
+dialog.avatar-crop { width:min(92vw,500px,calc(100dvh - 230px)); }
+.avatar-crop .avatar-stage { position:relative; display:flex; align-items:center; justify-content:center; cursor:move; }
+.avatar-crop .avatar-stage img { flex:none; max-width:none; max-height:none; }
+.avatar-crop .avatar-stage::after { content:""; position:absolute; inset:0; border-radius:50%; box-shadow:0 0 0 100vmax #0009,inset 0 0 0 2px #fffd; pointer-events:none; }
+.avatar-crop small { color:var(--tc-muted); text-align:center; }

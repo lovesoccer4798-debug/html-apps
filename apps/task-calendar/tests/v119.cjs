@@ -118,6 +118,7 @@ const { chromium } = require('playwright');
     await click('.prof-edit-mini');
     const photo = page.locator('.avatar-picker input[type=file]');
     await photo.setInputFiles(path.resolve(__dirname,'../assets/aquarium.png'));
+    await page.click('.crop-accept');
     await page.waitForSelector('.avatar-summary img[src^="blob:"]');
     const key = await page.evaluate(()=>personProfile('テスト')._avatar);
     assert.match(key,/^avatar-/);
