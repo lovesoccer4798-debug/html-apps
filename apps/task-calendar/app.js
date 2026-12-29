@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v136';
+const APP_VERSION = 'v137';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -696,6 +696,7 @@ function illustratedPalette(id, name, sub, bg, accent, night, moonlight) {
 }
 const PALETTES = [
   ...Starlight.palettes,
+  ...SystemPalettes.palettes,
   illustratedPalette('sakura', '春・桜日和', '公園の桜と夜の灯り', '#f9edf2', '#a03d62', '#201c37', '#ffbcd2'),
   illustratedPalette('seasalt', '夏・波打ち際', 'スイカと遠い花火', '#e2f6fa', '#00667a', '#09203e', '#79e1ed'),
   illustratedPalette('momiji', '秋・もみじ橋', '紅葉と池の錦鯉', '#ffefda', '#9a4021', '#2b1b26', '#ffb87b'),
@@ -809,6 +810,7 @@ function applyPalette() {
   const nav = db.settings.navStyle;
   document.documentElement.dataset.nav = ['glass','formal','line'].includes(nav) ? nav : palette?.glass ? 'glass' : 'formal';
   const root = document.documentElement;
+  SystemPalettes.paint(root,palette);
   root.toggleAttribute('data-starlight', !!palette?.stars);
   root.toggleAttribute('data-illustration', !!palette?.image || !!palette?.stars);
   for (const [key, value] of Object.entries({
@@ -1447,6 +1449,8 @@ function renderCal() {
   const c = ui.cursor;
   const eyebrow = $('#cal-eyebrow');
   const title = $('#cal-title-text');
+  if (ui.view === 'day') eyebrow.dataset.short = toKey(c) === todayKey() ? 'Today' : WD_EN[c.getDay()]+' · '+(c.getMonth()+1)+'/'+c.getDate();
+  else delete eyebrow.dataset.short;
   if (ui.view === 'year') {
     eyebrow.textContent = `YEAR ${c.getFullYear()}`;
     title.textContent = `${c.getFullYear()}年`;
@@ -5197,7 +5201,9 @@ function renderPaletteGrid() {
     card.dataset.material = p.id;
     card.type = 'button';
     const sw = el('span', 'palette-sw');
-    if (p.stars) {
+    if (p.system) {
+      SystemPalettes.preview(sw,p);
+    } else if (p.stars) {
       sw.style.background = p.preview;
       Starlight.sample(sw,p);
     } else if (p.image) {

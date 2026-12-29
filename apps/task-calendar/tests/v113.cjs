@@ -27,7 +27,8 @@ const { chromium } = require('playwright');
       await b.click();
       seen.push(...await page.locator('.palette-card:visible').evaluateAll(cards => cards.map(c => c.dataset.material)));
     }
-    assert.equal(new Set(seen).size, 41);
+    const registered = await page.evaluate(()=>PALETTES.map(p=>p.id));
+    assert.deepEqual(seen.sort(),registered.sort());
     await page.locator('#design-categories').getByText('すりガラス',{exact:true}).click();
     await click('[data-material="polar"]');
     assert.equal(await page.locator('.palette-card:visible').count(), 6);
@@ -130,6 +131,6 @@ const { chromium } = require('playwright');
     });
     assert.deepEqual(checks, []);
     assert.deepEqual(errors, []);
-    console.log('PASS 41 palettes, 246 style combinations, 5 favorites, edit/delete/reload/hold and 3 widths');
+    console.log('PASS all registered palettes and style combinations, 5 favorites, edit/delete/reload/hold and 3 widths');
   } finally { await browser.close(); }
 })();
