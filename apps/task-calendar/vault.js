@@ -3,7 +3,7 @@
 // v3 keeps the calendar and ledger atomic. Legacy clients cannot write this key.
 const TaskareVault = (() => {
   const KEY = 'nest.task-calendar.v3';
-  const SETTINGS = ('profilePaper theme accent font monthStyle fontSize sleepMode zoomLock styleVariant monthEdge monthHideRoutines invertEvents monthChipCenter startView timerStyle notePrivDefault appIcon userName senderName peopleGroups hidden edgeCals edgePeople dayLogName cardMaterial designFavorites favPresets navIcons navStyle palette paletteRotation schedTemplate stickyHeader tintTimed toggleAnimal bookingTemplate bookingInvitationTemplate').split(' ');
+  const SETTINGS = ('profilePaper theme accent font monthStyle fontSize sleepMode zoomLock styleVariant systemUI monthEdge monthHideRoutines invertEvents monthChipCenter startView timerStyle notePrivDefault appIcon userName senderName peopleGroups hidden edgeCals edgePeople dayLogName cardMaterial designFavorites favPresets navIcons navStyle palette paletteRotation schedTemplate stickyHeader tintTimed toggleAnimal bookingTemplate bookingInvitationTemplate').split(' ');
   const json = JSON.stringify;
   const clone = value => JSON.parse(json(value));
   const same = (a,b) => json(a) === json(b);

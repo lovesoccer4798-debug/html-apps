@@ -142,3 +142,109 @@ html:root[data-system][data-appearance="dark"] { --tc-accent-ink:#0b1018; }
   :root[data-system] #cal-eyebrow[data-short]::before { content:attr(data-short); font-size:10px; letter-spacing:.06em; line-height:1.35; }
   :root[data-system] #menu-open { flex:none; }
 }
+
+/* Four broad arcs frame the calendar without placing a logo behind the text. */
+[data-system="four-color"] {
+  --ds-art:radial-gradient(ellipse 61% 34% at 104% -6%,transparent 57%,#ea4335 57.4% 91%,transparent 91.4%),
+    radial-gradient(ellipse 65% 42% at -18% 29%,transparent 54%,#fbbc04 54.4% 84%,transparent 84.4%),
+    radial-gradient(ellipse 72% 43% at 116% 76%,transparent 59%,#34a853 59.4% 86%,transparent 86.4%),
+    radial-gradient(ellipse 100% 55% at 7% 114%,transparent 59%,#4285f4 59.4% 94%,transparent 94.4%);
+  --ds-radius:12px;
+}
+[data-system="four-color"][data-appearance="dark"] {
+  --ds-art:radial-gradient(ellipse 61% 34% at 104% -6%,transparent 57%,#ce3b33 57.4% 91%,transparent 91.4%),
+    radial-gradient(ellipse 65% 42% at -18% 29%,transparent 54%,#ba8200 54.4% 84%,transparent 84.4%),
+    radial-gradient(ellipse 72% 43% at 116% 76%,transparent 59%,#17884b 59.4% 86%,transparent 86.4%),
+    radial-gradient(ellipse 100% 55% at 7% 114%,transparent 59%,#2462d3 59.4% 94%,transparent 94.4%);
+}
+:root[data-system="four-color"] .cal-stick {
+  background:linear-gradient(var(--tc-bg),color-mix(in srgb,var(--tc-bg) 87%,transparent) 75%,transparent);
+}
+:root[data-system="four-color"] :is(.mo-grid,.mo-head,.tl-time,.tl-gap) {
+  background:color-mix(in srgb,var(--tc-bg) 84%,transparent);
+  border-radius:var(--tc-r-cell);
+}
+:root[data-system="four-color"] .mo-head { border-radius:var(--tc-r-cell) var(--tc-r-cell) 0 0; }
+:root[data-system="four-color"] .mo-grid { border-radius:0 0 var(--tc-r-cell) var(--tc-r-cell); }
+:root[data-system="four-color"] .seg-btn.is-active {
+  box-shadow:inset 0 -3px var(--tc-accent);
+}
+#system-ui {
+  display:flex; align-items:center; text-align:left; width:100%; gap:12px; margin:12px 0;
+  padding:12px; background:var(--tc-surface); border:1px solid var(--tc-line);
+  border-radius:var(--tc-r-card); font-size:13px; color:var(--tc-ink);
+}
+#system-ui[aria-checked=true] { border-color:var(--tc-accent); background:var(--tc-accent-soft); }
+#system-ui small { display:block; color:var(--tc-ink2); font-size:11px; line-height:1.5; margin-top:3px; }
+.system-knob { flex:none; margin-left:auto; width:40px; padding:3px; border-radius:20px; background:var(--tc-ink3); }
+.system-knob::before { content:""; display:block; width:18px; height:18px; border-radius:50%; background:var(--tc-surface); }
+[aria-checked=true] .system-knob { background:var(--tc-accent); }
+[aria-checked=true] .system-knob::before { transform:translateX(16px); background:var(--tc-accent-ink); }
+
+/* Opt-in geometry. Month layout, spans and custom event colours stay independent. */
+html:root[data-style="system"] {
+  --tc-r-card:var(--ui-card); --tc-r-cell:var(--ui-cell); --tc-r-run:var(--ui-card);
+  --tc-r-sheet:var(--ui-card); --tc-r-pill:var(--ui-control); --design-field:var(--ui-cell);
+  --design-line:var(--ds-edge); --ui-marker:var(--tc-accent); --ui-press:.97;
+  --ui-speed:145ms;
+}
+:root[data-system="liquid"] { --ui-card:26px; --ui-cell:16px; --ui-control:999px; }
+:root[data-system="material"] { --ui-card:24px; --ui-cell:14px; --ui-control:999px; }
+:root[data-system="four-color"] { --ui-card:18px; --ui-cell:12px; --ui-control:999px; }
+:root[data-system="spotify"] { --ui-card:10px; --ui-cell:6px; --ui-control:999px; }
+:root[data-system="fluent"] { --ui-card:9px; --ui-cell:5px; --ui-control:5px; }
+:root[data-system="spectrum"] { --ui-card:6px; --ui-cell:4px; --ui-control:16px; }
+:root[data-system="geist"] { --ui-card:10px; --ui-cell:6px; --ui-control:7px; }
+:root[data-system="atlassian"] { --ui-card:8px; --ui-cell:4px; --ui-control:4px; }
+:root[data-system="carbon"] { --ui-card:0px; --ui-cell:0px; --ui-control:0px; }
+:root[data-system="polaris-ui"] { --ui-card:14px; --ui-cell:9px; --ui-control:9px; }
+:root[data-system="primer"] { --ui-card:8px; --ui-cell:6px; --ui-control:6px; }
+html:root[data-style="system"][data-system="primer"] { --ui-marker:#f78166; }
+html:root[data-style="system"]:is([data-system="carbon"],[data-system="spectrum"],[data-system="geist"]) {
+  --ui-press:1; --ui-speed:75ms;
+}
+html:root[data-style="system"]:is([data-system="liquid"],[data-system="material"]) {
+  --ui-press:.94; --ui-speed:220ms;
+}
+:root[data-style="system"] :is(.mo-style-seg,.mo-style-seg button,.mo-chip:not(.mo-chip-span),.dnum,.theme-seg button,.sample-days span) {
+  border-radius:var(--ui-cell);
+}
+:root[data-style="system"] #scr-cal .mo-grid.timetree .mo-cell {
+  border-radius:var(--ui-cell); border-bottom-color:transparent; position:relative;
+}
+:root[data-style="system"] #scr-cal .mo-grid.timetree .mo-cell::after {
+  content:""; position:absolute; left:0; right:0; bottom:-1px; height:1px; background:var(--tc-line); pointer-events:none;
+}
+:root[data-style="system"] body .mo-grid .mo-cell.is-selected:not(.is-today) {
+  border-color:transparent; box-shadow:inset 0 0 0 2px var(--ui-marker); background:var(--tc-accent-soft);
+}
+:root[data-style="system"] .mo-grid .mo-cell.is-today .dnum { border-radius:var(--ui-control); }
+:root[data-style="system"][data-nav="formal"] .bottomnav button .icon { border-radius:var(--ui-control); }
+:root[data-style="system"]:is([data-system="liquid"],[data-system="spotify"]) body .fab { border-radius:50%; }
+:root[data-style="system"][data-system="liquid"] body :is(.mo-cell:not(.is-today,.is-selected),.sample-days span:not(:nth-child(3))) {
+  background:color-mix(in srgb,var(--tc-surface) 68%,transparent); box-shadow:inset 0 1px 1px #ffffff82,0 2px 6px #1036710c;
+}
+:root[data-style="system"][data-system="material"] body :is(.sample-event,.item,.anniv-card) { border-radius:24px 24px 24px 7px; }
+:root[data-style="system"][data-system="material"] body .mo-grid .mo-cell.is-selected:not(.is-today) {
+  background:color-mix(in srgb,var(--tc-accent) 22%,var(--tc-surface)); box-shadow:inset 0 0 0 1px var(--tc-accent-line);
+}
+:root[data-style="system"][data-system="four-color"] :is(.sample-event,.seg-btn.is-active,.mo-cell.is-selected) {
+  background-image:linear-gradient(90deg,#4285f4 25%,#ea4335 25% 50%,#fbbc04 50% 75%,#34a853 75%);
+  background-size:100% 4px; background-repeat:no-repeat; background-position:bottom; box-shadow:none;
+}
+:root[data-style="system"][data-system="four-color"] body .fab { border-radius:50%; box-shadow:0 3px 10px #09337836,0 0 0 3px var(--tc-surface); }
+:root[data-style="system"][data-system="spotify"] body .mo-cell.is-selected:not(.is-today) { box-shadow:inset 0 -4px var(--tc-accent); }
+:root[data-style="system"]:is([data-system="fluent"],[data-system="atlassian"]) body :is(.mo-cell.is-selected:not(.is-today),.sample-event) { box-shadow:inset 3px 0 var(--tc-accent),var(--ds-depth); }
+:root[data-style="system"][data-system="spectrum"] body .mo-cell.is-selected:not(.is-today) { box-shadow:inset 0 0 0 2px var(--tc-accent); border-color:var(--tc-surface); }
+:root[data-style="system"][data-system="carbon"] body :is(.mo-cell.is-selected:not(.is-today),.sample-event,.item) { box-shadow:inset 0 -3px var(--tc-accent); }
+:root[data-style="system"][data-system="polaris-ui"] body :is(.seg-btn.is-active,.sample-event,.cta:not(.ghost)) { box-shadow:inset 0 1px #ffffff54,0 1px 3px #04181033; }
+:root[data-style="system"][data-system="primer"] body :is(.mo-cell.is-selected:not(.is-today),.sample-event) { box-shadow:inset 0 -3px var(--ui-marker); }
+:root[data-style="system"] :is(.mo-cell,.seg-btn,.pill-btn,.cta,.fab):focus-visible { outline:3px solid var(--tc-accent); outline-offset:2px; }
+@media (hover:hover) {
+  :root[data-style="system"] :is(.mo-cell,.seg-btn,.pill-btn,.cta):not(:disabled):hover { filter:brightness(.94); outline:1px solid var(--tc-accent-line); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .system-knob::before { transition:transform .16s; }
+  :root[data-style="system"] :is(.mo-cell,.seg-btn,.pill-btn,.cta,.fab) { transition:scale var(--ui-speed),filter var(--ui-speed); }
+  :root[data-style="system"] :is(.mo-cell,.seg-btn,.pill-btn,.cta,.fab):active { scale:var(--ui-press); filter:brightness(.87); }
+}

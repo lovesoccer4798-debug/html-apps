@@ -6,6 +6,7 @@ const SystemPalettes = (() => {
   const rows = [
     ['liquid','Apple Liquid Glass','水色と珊瑚の光','e0efff f8fcff 102648 005aca adcae8','081630 16294b f2f8ff 85d1ff 405d80'],
     ['material','Google Material 3','藤色のトーン','f6f0ff fffbff 211b2d 6750a4 d8cee6','17131f 2b2537 ece5f7 d0bcff 50475e'],
+    ['four-color','Google Four Colors','青・赤・黄・緑のリズム','eff5ff ffffff 142849 1558bd bccde6','0c1730 172947 f5f8ff 91c5ff 40577a'],
     ['spotify','Spotify Dark Gradient','緑の余韻','eaf6ef ffffff 102319 006d39 c0dccc','101010 202020 ffffff 1ed760 393939'],
     ['fluent','Microsoft Fluent 2','青磁のマイカ','e6eff8 f8fbff 182536 005ca4 c4d2df','151e2b 243244 f4f8fc 75c9ff 425367'],
     ['spectrum','Adobe Spectrum','ニュートラルグレー','e9e9e9 fafafa 222222 095aba cecece','1d1d1d 323232 f3f3f3 7bbaff 525252'],

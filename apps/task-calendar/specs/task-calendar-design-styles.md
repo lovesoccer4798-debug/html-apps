@@ -165,3 +165,6 @@ v94で meta を動的にしたが、iOSでは効かなかった。**v95が本当
 - [IBM Carbon](https://carbondesignsystem.com/elements/color/overview/) グレーの階層と青い罫線
 - [Shopify Polaris](https://github.com/Shopify/polaris-react-archive/tree/main/polaris-tokens) 控えめな影と緑の強調
 - [GitHub Primer](https://primer.style/product/getting-started/foundations/color-usage/) 罫線、リンクの青と選択のコーラル
+
+## v138 Google Four Colors と専用スタイル
+Googleの青・赤・黄・緑を使った昼夜の配色をMaterial 3と別に追加。「デザインシステムのUIを使う」は初期オフ。対象11種でのみカレンダー・カード・操作部品の形状、選択表示、押したときの反応を連動させる。配色とスタイルの両方から設定できる。通常の形状は保持し、オフまたは対象外で戻す。通常の形状を明示選択した場合は専用表示を解除。設定 systemUI はお気に入りにも記録し、未設定はオフ。月の表示方法、カード素材、配色以外のユーザー設定と記録は変えない。
