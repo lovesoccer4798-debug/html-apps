@@ -151,3 +151,17 @@ v94で meta を動的にしたが、iOSでは効かなかった。**v95が本当
 
 ## v126 光の粒
 星の地平線、桃色の光と細い稜線、深緑の蛍、黄金の光、紫の星雲の5配色を明暗対応で追加。着せ替えと自動切替に対応。集中タイマー3種を追加し全種類を折りたたみ分類。非表示や一時停止、視差効果を減らす設定に配慮。
+
+## v137 デザインシステム
+配色デザインに「デザインシステム」を追加。既存の形状・フォント・アクセント・カード素材・ナビの明示設定を維持し、昼夜の見本を並べる。お気に入りと自動切り替えは既存の配色IDを使用。公式の公開資料を参考にした独自の配色と背景で、ロゴ・外部SDK・リモート素材は使わない。
+
+- [Apple Liquid Glass](https://www.apple.com/newsroom/2025/06/apple-introduces-a-delightful-and-elegant-new-software-design/) 透過面、光の縁
+- [Google Material 3](https://developer.android.com/develop/ui/compose/designsystems/material3) 色調の階層
+- [Spotify Dark Gradient](https://developer.spotify.com/documentation/design) 緑の操作色と独自の深いグラデーション
+- [Microsoft Fluent 2](https://fluent2.microsoft.design/material) マイカの奥行きとアクリル
+- [Adobe Spectrum](https://spectrum.adobe.com/page/color-system/) ニュートラルな面と青の選択線
+- [Vercel Geist](https://vercel.com/geist/colors) 無彩色と細いグリッド
+- [Atlassian](https://atlassian.design/foundations/color) 青の強調と淡い選択面
+- [IBM Carbon](https://carbondesignsystem.com/elements/color/overview/) グレーの階層と青い罫線
+- [Shopify Polaris](https://github.com/Shopify/polaris-react-archive/tree/main/polaris-tokens) 控えめな影と緑の強調
+- [GitHub Primer](https://primer.style/product/getting-started/foundations/color-usage/) 罫線、リンクの青と選択のコーラル

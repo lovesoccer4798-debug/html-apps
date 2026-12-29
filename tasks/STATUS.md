@@ -4,7 +4,8 @@
 > どのAI・どのセッションでも、作業を終えるときに必ず更新すること（`AGENTS.md` 参照）。
 > 詳細は書かない — このファイルは薄い索引に保ち、詳細は各タスクファイルの作業ログに書く。
 
-- **最終更新**: 2026-12-24
+- **最終更新**: 2026-12-29
+- **TaskARE v137**　[配色デザイン](../apps/task-calendar/specs/task-calendar-design-styles.md)にデザインシステム10種を追加。昼夜の表示とオフラインを確認。次はiPhone実機の見え方を確認。
 - **TaskARE v136**　[Googleの手動照合](../apps/task-calendar/specs/task-calendar-gcal-sync-rules.md)を追加。模擬APIで検証。実アカウントの変更・ルール変更なし。次は実機で照合のみ確認。
 - **TaskARE v135**　月の「選択」、記念日と複数プロフのリンク、月表示の個別白文字を追加。次は実機で日付選択と戻る動線を確認。Firestoreルール変更なし。
 - **TaskARE v134**　[複数月コピー](../apps/task-calendar/specs/task-calendar-repeat.md)で項目選択と優先表示に対応。v133 はマージ・ルール反映済みと本人確認。セキュリティの続きは12月26日以降に再相談。
