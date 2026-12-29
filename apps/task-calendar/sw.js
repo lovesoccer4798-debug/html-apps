@@ -3,7 +3,7 @@
 /* Task Calendar service worker — オフラインでも開けるようにする（PWA）。
    スコープはこのアプリのディレクトリのみ。他のNESTアプリには影響しない。 */
 
-const CACHE_NAME = 'task-calendar-v138';
+const CACHE_NAME = 'task-calendar-v139';
 const ASSETS = [
   './assets/scene-sakura.webp',
   './assets/scene-seasalt.webp',
@@ -20,8 +20,8 @@ const ASSETS = [
   './vendor/readings.js?v=115',
   './event-tools.js?v=135',
   './profile-paper.js?v=128',
-  './profile-paper.css?v=130',
-  './profile-avatar.js?v=119',
+  './profile-paper.css?v=139',
+  './profile-avatar.js?v=139',
   './assets/avatar-sheep.svg',
   './assets/avatar-squirrel.svg',
   './assets/avatar-bunny.svg',
@@ -40,9 +40,9 @@ const ASSETS = [
   './local-tools.js?v=133',
   './month-select.js?v=135',
   './google-review.js?v=136',
-  './system-palettes.css?v=138',
+  './system-palettes.css?v=139',
   './system-palettes.js?v=138',
-  './app.js?v=138',
+  './app.js?v=139',
   './friend-poll.js?v=120',
   './friend-poll.css?v=120',
   './wardrobe.js?v=138',
@@ -95,7 +95,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => /^task-calendar-v[0-9]+$/.test(k) && k !== CACHE_NAME).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -106,6 +106,11 @@ self.addEventListener('fetch', (event) => {
 
   // ページ本体はネット優先（更新をすぐ反映）、圏外ならキャッシュへ
   if (request.mode === 'navigate') {
+    // Never persist a sharing code or OAuth callback as a cache key.
+    if (new URL(request.url).search) {
+      event.respondWith(fetch(request,{cache:'no-store'}).catch(()=>caches.match('./index.html')));
+      return;
+    }
     event.respondWith(
       fetch(request)
         .then((res) => {

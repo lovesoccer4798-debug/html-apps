@@ -5,6 +5,7 @@
 > 詳細は書かない — このファイルは薄い索引に保ち、詳細は各タスクファイルの作業ログに書く。
 
 - **最終更新**: 2026-12-29
+- **TaskARE v139**　プロフ直接作成・画像拡大・公開リンク保護・4色テーマを検証。次はiPhone実機確認。
 - **TaskARE v138**　[Google Four Colorsと専用UI](../apps/task-calendar/specs/task-calendar-design-styles.md)を追加。11種の昼夜・通常スタイルへの復帰を確認。次はiPhone実機でタップ感を確認。
 - **TaskARE v137**　[配色デザイン](../apps/task-calendar/specs/task-calendar-design-styles.md)にデザインシステム10種を追加。昼夜の表示とオフラインを確認。次はiPhone実機の見え方を確認。
 - **TaskARE v136**　[Googleの手動照合](../apps/task-calendar/specs/task-calendar-gcal-sync-rules.md)を追加。模擬APIで検証。実アカウントの変更・ルール変更なし。次は実機で照合のみ確認。

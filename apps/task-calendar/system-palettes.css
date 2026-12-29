@@ -157,10 +157,13 @@ html:root[data-system][data-appearance="dark"] { --tc-accent-ink:#0b1018; }
     radial-gradient(ellipse 72% 43% at 116% 76%,transparent 59%,#17884b 59.4% 86%,transparent 86.4%),
     radial-gradient(ellipse 100% 55% at 7% 114%,transparent 59%,#2462d3 59.4% 94%,transparent 94.4%);
 }
-:root[data-system="four-color"] .cal-stick {
-  background:linear-gradient(var(--tc-bg),color-mix(in srgb,var(--tc-bg) 87%,transparent) 75%,transparent);
+:root[data-system="four-color"] #scr-cal :is(.cal-stick,.tl-time,.tl-gap) {
+  background:transparent;
 }
-:root[data-system="four-color"] :is(.mo-grid,.mo-head,.tl-time,.tl-gap) {
+:root[data-system="four-color"] #scr-cal :is(.tl-time,.tl-gap,.date-title,.appbar-top) {
+  text-shadow:0 1px 3px var(--tc-bg),0 0 5px var(--tc-bg);
+}
+:root[data-system="four-color"] :is(.mo-grid,.mo-head) {
   background:color-mix(in srgb,var(--tc-bg) 84%,transparent);
   border-radius:var(--tc-r-cell);
 }
