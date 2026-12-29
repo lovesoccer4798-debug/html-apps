@@ -80,3 +80,15 @@ body :is(.peoplebook-card,.prof-card,.prof-public-card)[data-paper] { padding:14
   .peoplebook-actions { width:100% }
   .peoplebook-actions button { flex:1 }
 }
+
+.peoplebook-tools .profile-create-open { margin:0; padding:10px; min-height:44px; }
+.profile-create input { width:100%; padding:12px; background:var(--tc-surface2); border:1px solid var(--tc-line); border-radius:var(--tc-r-cell); font-size:16px; }
+:is(.person-av,.prof-av)[role=button] { cursor:zoom-in; }
+:is(.person-av,.prof-av)[role=button]:focus-visible { outline:2px solid var(--tc-accent); outline-offset:3px; }
+dialog.avatar-viewer { width:min(92vw,580px,calc(100dvh - 94px)); min-width:min(270px,92vw); }
+.avatar-viewer .utility-dialog-body { grid-template-columns:minmax(0,1fr); }
+.avatar-stage { width:100%; aspect-ratio:1; overflow:hidden; background:var(--tc-surface2); border-radius:var(--tc-r-card); touch-action:none; user-select:none; -webkit-user-select:none; }
+.avatar-stage img { display:block; width:100%; height:100%; object-fit:contain; pointer-events:none; }
+.avatar-controls { display:flex; align-items:center; justify-content:center; gap:10px; }
+.avatar-controls button { min-width:46px; min-height:44px; font-size:16px; }
+.avatar-controls button:disabled { opacity:.4; }

@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v138';
+const APP_VERSION = 'v139';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -2119,6 +2119,9 @@ async function schedCopy() {
    自分: リンク発行 → 相手: リンクから日時を選ぶ → 自分のカレンダーに自動で予定＋（設定時）Meet発行。
    自分が先に予定を入れた枠は候補から自動で消える（save後に同期）。 */
 
+function newPublicCode() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+}
 function meetDocRef(code) { return window.firebase.firestore().collection('meet').doc(code); }
 function slotBusy(s) {
   return itemsFor(s.key).some((it) => {
@@ -2146,7 +2149,7 @@ async function schedIssueLink() {
   if (!ui.schedSlots.length) return;
   if (!fbReady || !fbUser) { flashToast('リンク発行にはログインが必要です（設定→アカウントと同期）'); return; }
   const editing = ui.schedEditCode ? (db.settings.meetOffers || []).find((o) => o.code === ui.schedEditCode) : null;
-  const code = editing ? editing.code : Math.random().toString(36).slice(2, 10);
+  const code = editing ? editing.code : newPublicCode();
   const slots = ui.schedSlots.map((s) => ({ ...s }));
   const tool = ui.schedMeetTool || 'none';
   const meet = tool === 'meet' && gcalCanWrite();       // Google Meet自動発行
@@ -2780,6 +2783,7 @@ const HELP_FAQ = [
   ['見た目・こまったとき', [
     { q: 'Buddyの見た目や名前を変えたい', a: '設定で「Buddy」を開き、相棒・名前・呼ばれ方・話し方を変えられます。自分のPNG・WebP画像（2MBまで）も使えます。', more: '画面に浮かぶ相棒はドラッグして移動できます。位置と画像はこのブラウザに保存されます。' },
     { q: '背景を自動で変えたい', a: '設定 → 見た目・表示 → デザイン・着せ替え → 配色デザイン → 背景の自動切り替えで、間隔を選んでから対象を選びます。', more: '3・6・12・24時間は設定時刻から、毎日・3日ごとは午前0時に切り替えます。閉じていた間の分は次に開いたときに反映します。手動で配色やお気に入りを選ぶと停止します。' },
+    { q: '予定がなくてもプロフを作れる？', a: 'プロフ →「＋ プロフを作る」で呼び名を登録できます。写真やキャラクターをタップすると、指を広げたり＋と−を押したりして拡大できます。', more: '写真は保存した端末だけで見られます。画像を動かすには拡大後にドラッグします。' },
     { q: '配色に合わせてカレンダーやボタンの形も変えたい', a: 'デザイン・着せ替え → 配色デザイン → デザインシステムで配色を選び、「デザインシステムのUIを使う」をオンにします。', more: '対象の11種類だけで有効です。「スタイル」でも切り替えられ、オフにすると元の形に戻ります。' },
     { q: '動く星空や光の粒を背景に使いたい', a: '設定 → 見た目・表示 → デザイン・着せ替え → 配色デザイン → 光の粒から選べます。', more: '明るい配色と暗い配色で光の見え方が変わります。iPhoneの「視差効果を減らす」がオンなら静止画で表示します。' },
     { q: 'タイマーのデザインを変えたい', a: '設定 → 見た目・表示 → タイマーのデザインを開きます。分類名を開くと全20種類から選べます。「光の粒」には北極星、花霞、蛍の森があります。', more: '配色と別に選べます。カウントアップは標準のリング表示です。' },
@@ -4292,7 +4296,10 @@ function renderPeopleBook() {
   bulk.append('選択');
   actions.append(style,bulk);
   heading.append(count,actions);
-  tools.append(heading);
+  const create=el('button','cta profile-create-open','＋ プロフを作る');
+  create.type='button';
+  create.onclick=createBookProfile;
+  tools.append(heading,create);
   const addWrap = el('div', 'peoplebook-addgroup');
   const groupInput = document.createElement('input');
   groupInput.type = 'text';
@@ -4395,7 +4402,7 @@ function renderPeopleBookResults(names = allPeopleNames(), groups = peopleGroups
   const card = el('div', 'card peoplebook-card');
   if (!names.length) {
     ProfilePaper.decorate(card,db.settings.profilePaper);
-    card.append(el('p', 'hint', 'まだ人がいません。予定の「誰と」に名前を入れるか、設定の「人の管理」で追加するとここに並びます。'));
+    card.append(el('p', 'hint', '「＋ プロフを作る」から登録できます。予定の「誰と」に追加した人もここに並びます。'));
     results.append(card);
     return;
   }
@@ -4439,7 +4446,7 @@ function renderPeopleBookResults(names = allPeopleNames(), groups = peopleGroups
     star.setAttribute('aria-pressed', String(!!pmeta.favorite));
     star.innerHTML = ICONS.star;
     star.addEventListener('click', () => togglePeopleFavorite(name));
-    row.append(star, profileAvatar(name));
+    row.append(star, profileAvatar(name,'person-av',undefined,true));
 
     const open = el('button', 'peoplebook-open');
     open.type = 'button';
@@ -4578,7 +4585,7 @@ function buildProfileView(name, prof) {
   card.append(edit);
 
   const hero = el('div', 'prof-hero');
-  const av = profileAvatar(name,'prof-av');
+  const av = profileAvatar(name,'prof-av',undefined,true);
   hero.append(av);
   const heroText = el('div', 'prof-hero-txt');
   heroText.append(el('p', 'prof-nick', val('nick') || name));
@@ -4797,7 +4804,7 @@ function profileRequestLocalList() {
 }
 async function issueProfileRequest(name,paper) {
   if (!fbReady || !fbUser) { flashToast('リンク発行にはログインが必要です（設定→アカウントと同期）'); return; }
-  const code = Math.random().toString(36).slice(2, 10);
+  const code = newPublicCode();
   const owner = (db.settings.userName || db.settings.senderName || '').trim() || '友だち';
   const doc = {
     v: 1,
@@ -4821,7 +4828,7 @@ async function issueProfileRequest(name,paper) {
     await copyText(`${name}さんへ\n懐かしプロフィール帳を書いてもらえるとうれしいです！\n${url}`, 'リンクをコピーしました。LINEなどで送ってね');
     renderPerson();
   } catch (err) {
-    console.warn('profile request issue failed', err);
+    console.warn('profile request issue failed', err?.code);
     flashToast('リンク発行に失敗しました（Firestoreルールの設定を確認してね）');
   }
 }
@@ -4852,7 +4859,7 @@ function profileRequestWatch(code) {
     const current=profileRequestLocalList().find(r=>r.code===code);
     const n = importProfileResponses(current, d);
     if (n) flashToast(`${req.personName}さんのプロフィール帳回答が届きました`);
-  }, (err) => console.warn('profile request listen failed', code, err));
+  }, (err) => console.warn('profile request listen failed', err?.code));
 }
 setInterval(() => {
   if (fbReady && fbUser && !TaskareVault.needsReview()) profileRequestLocalList().forEach((r) => profileRequestWatch(r.code));
@@ -4888,7 +4895,7 @@ setInterval(() => {
       if (d.status !== 'open') { bodyEl.append(el('p', 'hint', 'このプロフィール帳リンクは締め切られています。')); return; }
       bodyEl.append(el('p', 'meet-sub', `${d.owner || '友だち'}さんに届く、懐かしプロフィール帳です。答えたいところだけでOK。リンクを知っている人が回答を読めるため、共有してよい内容だけ書いてください。`));
       const form = el('div', 'prof-public-form');
-      const inputs = {};
+      const inputs = Object.create(null);
       (d.questions || PROFILE_GUESTBOOK_FIELDS).forEach((q) => {
         const wrap = el('div', 'prof-field');
         wrap.append(el('label', 'f-label', q.label));
@@ -4922,7 +4929,7 @@ setInterval(() => {
           bodyEl.append(el('p', 'meet-sub', '送信しました。ありがとう！'));
           bodyEl.append(el('p', 'hint', 'このページは閉じて大丈夫です。'));
         } catch (err) {
-          console.warn('profile response submit failed', err);
+          console.warn('profile response submit failed', err?.code);
           submit.disabled = false;
           flashToast('送信できませんでした。少し待ってもう一度お試しください');
         }
@@ -8588,7 +8595,7 @@ function scheduleSharedPush() {
   clearTimeout(shPushTimer);
   shPushTimer = setTimeout(() => {
     if (TaskareVault.needsReview() || !TaskareVault.ok()) return;
-    db.sharedJoined.forEach((code) => shPush(code).catch((err) => console.warn('shared push failed', code, err)));
+    db.sharedJoined.forEach((code) => shPush(code).catch((err) => console.warn('shared push failed', err?.code)));
   }, 3000);
 }
 
