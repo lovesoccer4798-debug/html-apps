@@ -14,7 +14,8 @@ const { chromium } = require('playwright');
   const rules = spec.slice(spec.indexOf("rules_version =")).split(String.fromCharCode(96).repeat(3))[0];
   const block=fs.readFileSync(path.join(root,'specs/firestore-shared-v133.txt'),'utf8').trim();
   assert.equal(rules.slice(rules.indexOf('match /shared/'),rules.indexOf('// スケジュール調整のリンク予約')).trim(),block);
-  fs.writeFileSync(path.join(tmp,'test.rules'),rules);
+  const trial=process.argv.includes('--private-trial') && require('./private-emulator.cjs');
+  fs.writeFileSync(path.join(tmp,'test.rules'),trial ? trial.compose(rules) : rules);
   const listener = net.createServer();
   await new Promise(resolve => listener.listen(0,'127.0.0.1',resolve));
   const port = listener.address().port;
@@ -49,6 +50,11 @@ const { chromium } = require('playwright');
         db.settings.syncEnabled=false;
       },{owner,port});
       return page;
+    }
+    if(trial) {
+      await trial.run(client,root);
+      assert.deepEqual(errors,[]);
+      return;
     }
     const [host,guest,second]=await Promise.all([true,false,true].map(client));
     const member=await client('member');
