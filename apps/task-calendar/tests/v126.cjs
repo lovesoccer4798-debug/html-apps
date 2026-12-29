@@ -21,8 +21,8 @@ const fs=require('node:fs');
       db.tasks=[{id:'test',title:'星の図鑑を読む',date:todayKey(),minutes:25}];
       ui.view='day';renderAll();renderTimerStyleList();
     });
-    assert.equal(await page.locator('.timer-group').count(),5);
-    assert.equal(await page.locator('.timer-group button').count(),20);
+    assert.equal(await page.locator('.timer-group').count(),6);
+    assert.equal(await page.locator('.timer-group button').count(),31);
     for(const id of ['sidereal','velvet','firefly','mimosa','iris']){
       for(const theme of ['light','dark']){
         await page.evaluate(({id,theme})=>{
@@ -46,6 +46,21 @@ const fs=require('node:fs');
       startTimer(itemsFor(todayKey()).find(it=>it.ref.id==='test'));
       db.running.endAt-=480000;
     });
+    for(const id of await page.evaluate(()=>SystemTimers.styles.map(t=>t.id))){
+      await page.evaluate(id=>{db.settings.timerStyle=id;buildFocusArt();updateTimerUI();},id);
+      assert.equal(await page.textContent('.sys-face .fa-time'),await page.textContent('#focus-time'));
+      const state=await page.evaluate(()=>{
+        const bar=document.querySelector('.sys-level,.sys-progress');
+        const read=()=>getComputedStyle(bar)[bar.matches('.sys-level')?'clipPath':'strokeDasharray'];
+        updateFocusArt(1,'25:00');const full=read();
+        updateFocusArt(.5,'12:30');const half=read();
+        updateFocusArt(0,'00:00');const empty=read();
+        updateTimerUI();
+        return [full,half,empty];
+      });
+      assert.equal(new Set(state).size,3,id);
+      await shot(id);
+    }
     for(const id of ['polaris','petal','ember']){
       await page.evaluate(id=>{db.settings.timerStyle=id;buildFocusArt();updateTimerUI();},id);
       await page.waitForTimeout(200);

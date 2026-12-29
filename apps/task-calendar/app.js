@@ -42,11 +42,12 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v140';
+const APP_VERSION = 'v141';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
 const TIMER_STYLES = [
+  ...SystemTimers.styles,
   { id: 'bubbles', name: 'シャボン日和', sub: '虹色に揺れるすりガラスの泡' },
   { id: 'koi', name: '花筏', sub: '花びらの浮かぶ池を泳ぐ錦鯉' },
   { id: 'signal', name: 'スタジオ 01', sub: '琥珀色のレベルメーター' },
@@ -72,6 +73,7 @@ function timerStyleId() { return db.settings.timerStyle || ''; }
 
 // 各デザインの中身（見た目だけ。時間の値は updateFocusArt が毎回書き込む）
 const TIMER_ART = {
+  ...SystemTimers.art,
   ...FOCUS_SCENES,
   cosmos: `<div class="fa fa-aquarium"><span class="fa-time mono">--:--</span><span class="fa-set mono"></span><div class="aq-track" aria-hidden="true"><span class="aq-fill"></span></div><div class="fa-task"></div></div>`,
   woodland: `<div class="fa fa-aquarium"><span class="fa-time mono">--:--</span><span class="fa-set mono"></span><div class="aq-track" aria-hidden="true"><span class="aq-fill"></span></div><div class="fa-task"></div></div>`,
@@ -847,6 +849,7 @@ const PALETTE_TOP = {
 };
 // タイマー各デザインの、画面いちばん上あたりの色
 const TIMER_TOP = {
+  ...SystemTimers.top,
   polaris: '#050a14', petal: '#200d1b', ember: '#041e1c',
   bubbles: '#c9e2ff', koi: '#102f39', signal: '#1c1d20', pudding: '#fff0d7',
   cosmos: '#17131f', woodland: '#152a20',
@@ -5433,6 +5436,7 @@ function renderTimerStyleList() {
   wrap.textContent = '';
   const cur = timerStyleId();
   const groups = {
+    'デザインシステム': SystemTimers.styles.map(t=>t.id),
     '光の粒': ['polaris','petal','ember'],
     '小さな風景': ['bubbles','koi','pudding'],
     '自然と宇宙': ['cosmos','woodland','aquarium','night','forest','onsen'],
@@ -5452,6 +5456,11 @@ function renderTimerStyleList() {
       const row = el('button', `icon-row${t.id === cur ? ' is-active' : ''}`);
       row.type = 'button';
       row.dataset.timerStyle = id;
+      if(t.vars) {
+        const swatch=el('span','sys-swatch');
+        for(const [key,value] of Object.entries(t.vars)) swatch.style.setProperty(key,value);
+        row.append(swatch);
+      }
       row.setAttribute('aria-pressed',String(id === cur));
       const txt = el('span', 'icon-row-name');
       txt.append(el('span', 'ts-name', t.name), el('span', 'ts-sub', t.sub));
@@ -6459,6 +6468,11 @@ function buildFocusArt() {
   const focus = $('#focus');
   if (!art || !focus) return;
   focus.dataset.timer = st;
+  const system=SystemTimers.styles.find(t=>t.id===st);
+  for(const key of Object.keys(SystemTimers.styles[0].vars)) {
+    if(system) focus.style.setProperty(key,system.vars[key]);
+    else focus.style.removeProperty(key);
+  }
   if (!st) { delete art.dataset.built; art.hidden = true; art.innerHTML = ''; if (ring) ring.hidden = false; return; }
   if (ring) ring.hidden = true;
   art.hidden = false;
@@ -6487,13 +6501,14 @@ function updateFocusArt(progress, label) {
   if (!art || art.hidden) return;
   const r = db.running;
   const done = Math.max(0, Math.min(1, 1 - progress)); // 経過の割合
-  if (FOCUS_SCENES[st]) art.style.setProperty('--remaining', String(1 - done));
+  if (FOCUS_SCENES[st] || SystemTimers.art[st]) art.style.setProperty('--remaining', String(1 - done));
   if (['aquarium', 'cosmos', 'woodland'].includes(st)) {
     const fill = art.querySelector('.aq-fill');
     if (fill) fill.style.width = `${done * 100}%`;
     $('#focus').classList.toggle('aq-paused', !!r?.paused || !!r?.finished);
   }
   const setTxt = r ? `SET ${Math.round(r.totalMs / 60000)}分${r.time ? ` ・ ${r.time}` : ''}` : '';
+  art.querySelector('.sys-face .fa-time')?.classList.toggle('long-time',label.length>5);
   art.querySelectorAll('.fa-time').forEach((e) => { e.textContent = label; });
   art.querySelectorAll('.fa-set').forEach((e) => { e.textContent = setTxt; });
   art.querySelectorAll('.fa-task').forEach((e) => { e.textContent = (r && r.title) || ''; });

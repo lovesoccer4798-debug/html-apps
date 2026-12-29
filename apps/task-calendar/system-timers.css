@@ -1,0 +1,27 @@
+#focus[data-timer^="sys-"] {
+  --tc-ink:var(--face-ink); --tc-ink2:var(--face-ink); --tc-ink3:var(--face-ink);
+  --tc-line:var(--rail); color:var(--face-ink); background:var(--wall,var(--ground));
+}
+#focus[data-timer=sys-liquid] { --wall:radial-gradient(ellipse at 8% 70%,#1963a5,transparent 60%),radial-gradient(ellipse at 95% 25%,#963e78,transparent 55%),var(--ground); }
+#focus[data-timer=sys-material] { --wall:radial-gradient(circle,#fff9ff,#e6d6ff); }
+#focus[data-timer=sys-four-color] { --wall:radial-gradient(circle at 50% 49%,#203764,transparent 62%),var(--ground); }
+#focus[data-timer=sys-spotify] { --wall:linear-gradient(#101010,#09442a 30%,#101010 76%); }
+#focus[data-timer=sys-fluent] { --wall:linear-gradient(130deg,#f5fcff,#acd8fb 46%,#e7e4ff); }
+#focus[data-timer=sys-geist] { --wall:repeating-linear-gradient(0deg,#ffffff0e 0 1px,transparent 1px 24px),repeating-linear-gradient(90deg,#ffffff0e 0 1px,transparent 1px 24px),#000; }
+#focus[data-timer=sys-carbon] { --tone:#4589ff !important; }
+#focus[data-timer=sys-polaris-ui] { --wall:linear-gradient(#f4fbf7,#c6f0dc); }
+#focus[data-timer^="sys-"] :is(.focus-plus,.f-btn,.focus-link) { color:var(--face-ink); border:1px solid currentColor; background:transparent; }
+#focus[data-timer^="sys-"] .f-main { background:var(--tone); color:var(--ground); border-color:transparent; }
+#focus:is([data-timer=sys-carbon],[data-timer=sys-geist]) .f-btn { border-radius:3px; }
+#focus[data-timer^="sys-"] .focus-art { width:min(85vw,46dvh,380px); }
+.sys-face { position:relative; width:100%; container-type:inline-size; }
+.sys-face svg { width:100%; display:block; }
+.sys-progress { stroke-dasharray:calc(100 * var(--remaining,1)) 100; }
+.sys-level { clip-path:inset(0 calc(95% - var(--remaining,1)*90%) 0 0); }
+.sys-readout { position:absolute; inset:0; display:grid; align-content:center; text-align:center; gap:2cqw; }
+.sys-meter .sys-readout { bottom:21%; }
+#focus #focus-art .sys-face .fa-time { font-size:15cqw; letter-spacing:-.065em; color:inherit; }
+#focus #focus-art .sys-face .fa-time.long-time { font-size:11cqw; }
+#focus #focus-art .sys-face :is(.fa-task,.fa-set) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:clamp(11px,4.3cqw,17px); color:inherit; width:60%; margin:auto; }
+.sys-swatch { width:32px; height:32px; border-radius:50%; border:5px solid var(--ground); background:conic-gradient(var(--tone) 70%,var(--rail) 0); flex:none; }
+@media (orientation:landscape) and (max-height:540px) { #focus[data-timer^="sys-"] #focus-art {width:min(40vw,62dvh)} }
