@@ -3667,3 +3667,4 @@ label.ms-row { justify-content:flex-start; }
 .google-results { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
 .google-results:empty { display:none; }
 .google-review:has(option[value="remove"]:checked) .google-results .cta { background:#ad2844; color:white; }
+.month-picker .ms-mode { width:100%; min-width:0; padding:11px 8px; font:inherit; font-size:16px; color:var(--tc-ink); border:1px solid var(--tc-line); border-radius:12px; background:var(--tc-surface2); }
