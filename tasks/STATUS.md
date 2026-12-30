@@ -5,6 +5,7 @@
 > 詳細は書かない — このファイルは薄い索引に保ち、詳細は各タスクファイルの作業ログに書く。
 
 - **最終更新**: 2026-12-30
+- **TaskARE v142**　月のルーティン整理・バディのピンチ・[第4段階の端末鍵試験](../docs/adr/20261229-task-calendar-recovery-trial.md)を確認。次は無料枠と世代・通信断。運用方針はアプリREADME参照。
 - **TaskARE 暗号化 第3段階**　[Firestore隔離試験](../docs/adr/20261229-task-calendar-recovery-trial.md)で競合・本人制限・旧控えを確認。次は復旧コードと端末鍵。実運用は未変更。
 - **TaskARE v141**　タイマーを6ジャンル31種類に整理。[引き継ぎ試験](../docs/adr/20261229-task-calendar-recovery-trial.md)で別端末照合と世代保護を検証。次はクラウド側の隔離試験。
 - **TaskARE v140**　写真の切り抜きと[暗号化の復旧試験](../docs/adr/20261229-task-calendar-recovery-trial.md)が完了。本人同期は現行のまま。次は旧端末との分離と復旧コード保管確認。

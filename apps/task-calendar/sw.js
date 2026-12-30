@@ -3,7 +3,7 @@
 /* Task Calendar service worker — オフラインでも開けるようにする（PWA）。
    スコープはこのアプリのディレクトリのみ。他のNESTアプリには影響しない。 */
 
-const CACHE_NAME = 'task-calendar-v141';
+const CACHE_NAME = 'task-calendar-v142';
 const ASSETS = [
   './assets/scene-sakura.webp',
   './assets/scene-seasalt.webp',
@@ -15,7 +15,7 @@ const ASSETS = [
   './assets/scene-yamabiko.webp',
   './',
   './index.html',
-  './style.css?v=136',
+  './style.css?v=142',
   './tokens.css?v=115',
   './vendor/readings.js?v=115',
   './event-tools.js?v=135',
@@ -38,19 +38,19 @@ const ASSETS = [
   './starlight.js?v=132',
   './starlight.css?v=126',
   './local-tools.js?v=133',
-  './month-select.js?v=135',
+  './month-select.js?v=142',
   './google-review.js?v=136',
   './system-palettes.css?v=139',
   './system-timers.css?v=141',
   './system-palettes.js?v=138',
   './system-timers.js?v=141',
-  './app.js?v=141',
+  './app.js?v=142',
   './friend-poll.js?v=120',
   './friend-poll.css?v=120',
   './wardrobe.js?v=138',
   './wardrobe.css?v=122',
   './voice.js?v=132',
-  './buddy.js?v=132',
+  './buddy.js?v=142',
   './buddy.css?v=120',
   './assets/toggle-squirrel.svg',
   './assets/toggle-sheep.svg',
