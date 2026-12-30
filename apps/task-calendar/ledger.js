@@ -174,7 +174,16 @@ const TaskareLedger = (() => {
     for (let i=0;i<Math.ceil((days+offset)/7)*7;i++) {
       const d=addDays(first,i-offset), key=toKey(d);
       if (key.slice(0,7)!==month()) { grid.append(el('span','lb-blank',d.getDate())); continue; }
-      const cell=button(undefined,'lb-day',()=>{day=key;draw();});
+      const cell=button(undefined,'lb-day',()=>{
+        day=key;
+        grid.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false');
+        cell.setAttribute('aria-pressed','true');
+        body.querySelector('.lb-date.is-selected')?.classList.remove('is-selected');
+        const target=body.querySelector('#lb-'+key);
+        target.classList.add('is-selected');
+        target.focus({preventScroll:true});
+        target.scrollIntoView({block:'start'});
+      });
       cell.dataset.date=key;
       cell.setAttribute('aria-pressed',key===day);
       if (key===todayKey()) cell.setAttribute('aria-current','date');
@@ -191,23 +200,37 @@ const TaskareLedger = (() => {
       cell.setAttribute('aria-label',label);
       grid.append(cell);
     }
-    const details=perDay.get(day)||[];
-    const date=fromKey(day);
-    const title=`${date.getMonth()+1}月${date.getDate()}日（${'日月火水木金土'[date.getDay()]}）`;
-    const head=group('lb-row',el('h2','',title),button('＋ 入力','lb-soft',()=>go('input')));
-    const rows=panel(head);
-    if (Object.keys(kinds).some(k=>sum(details.filter(x=>category(x).type===k))>=1000000)) {
-      rows.append(el('p','lb-muted','カレンダーの「万」「億」は概算です。この日の合計は以下のとおりです。'),totals(details));
+    body.append(group('lb-panel lb-calendar',grid,totals(list)));
+    const heading=group('lb-row',el('h2','',first.getMonth()+1+'月の明細'),el('span','lb-muted',list.length+'件'));
+    body.append(heading);
+    for(let i=0;i<days;i++) {
+      const date=addDays(first,i);
+      const key=toKey(date), details=perDay.get(key)||[];
+      const title=`${date.getMonth()+1}月${date.getDate()}日（${'日月火水木金土'[date.getDay()]}）`;
+      const head=group('lb-row',el('h2','',title),button('＋ 入力','lb-soft',()=>{day=key;go('input');}));
+      const rows=panel(head);
+      if (Object.keys(kinds).some(k=>sum(details.filter(x=>category(x).type===k))>=1000000)) {
+        rows.append(el('p','lb-muted','カレンダーの「万」「億」は概算です。この日の合計は以下のとおりです。'),totals(details));
+      }
+      rows.id='lb-'+key;
+      rows.tabIndex=-1;
+      rows.setAttribute('aria-label',title);
+      rows.classList.add('lb-date');
+      if(day===key) rows.classList.add('is-selected');
+      if(!details.length) rows.classList.add('lb-empty');
+      for (const x of [...details].reverse()) {
+        const c=category(x);
+        const row=button(undefined,'lb-row lb-entry',()=>{day=key;go('input',x);});
+        row.append(icon(c),group('lb-fill',el('strong','',c.name),el('div','lb-note',x.memo)),
+          el('strong','lb-'+c.type,(c.type==='in'?'+':'−')+yen(x.amount)),el('span','lb-more','›'));
+        rows.append(row);
+      }
+      body.append(rows);
     }
-    if (!details.length) rows.append(el('p','lb-muted','この日の記録はありません'));
-    for (const x of [...details].reverse()) {
-      const c=category(x);
-      const row=button(undefined,'lb-row lb-entry',()=>go('input',x));
-      row.append(icon(c),group('lb-fill',el('strong','',c.name),el('div','lb-note',x.memo)),
-        el('strong','lb-'+c.type,(c.type==='in'?'+':'−')+yen(x.amount)),el('span','lb-more','›'));
-      rows.append(row);
-    }
-    body.append(group('lb-panel lb-calendar',grid,totals(list)),rows);
+    body.append(button('↑ カレンダーに戻る','lb-soft',()=>{
+      grid.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+      window.scrollTo(0,0);
+    }));
   }
   function report(body,list) {
     const rows=list.filter(x=>category(x).type===type);
@@ -339,6 +362,41 @@ const TaskareLedger = (() => {
     grid.append(button('＋ 追加','lb-add',()=>categoryEditor(body,k)));
     return grid;
   }
+  function memoSuggestions(memo) {
+    const list=group('lb-suggestions');
+    list.setAttribute('aria-label','よく使うメモ');
+    const counts=new Map();
+    for(const entry of data.entries) {
+      const value=entry.memo.trim();
+      if(!value) continue;
+      const item=counts.get(value)||{value,count:0,date:''};
+      item.count++;
+      if(entry.date>item.date) item.date=entry.date;
+      counts.set(value,item);
+    }
+    const frequent=[...counts.values()].filter(x=>x.count>=2)
+      .sort((a,b)=>b.date.localeCompare(a.date)||b.count-a.count);
+    function suggest(value) {
+      list.replaceChildren();
+      const query=kanaText(value);
+      if(!/^[ぁ-ゖー]{2,}$/.test(query)) return;
+      for(const item of frequent) {
+        if(!matchesReading(item.value,query) || item.value===value) continue;
+        const option=button(item.value,'lb-soft',()=>{
+          memo.blur();
+          draft.memo=memo.value=item.value;
+          list.replaceChildren();
+        });
+        option.onpointerdown=e=>e.preventDefault();
+        list.append(option);
+        if(list.childElementCount===5) break;
+      }
+    }
+    memo.addEventListener('input',()=>suggest(memo.value));
+    memo.addEventListener('compositionupdate',e=>suggest(e.data||memo.value));
+    memo.addEventListener('keydown',e=>{ if(e.key==='Escape') list.replaceChildren(); });
+    return list;
+  }
   function entryForm(body) {
     const form=el('form','lb-panel');
     form.autocomplete='off';
@@ -354,7 +412,7 @@ const TaskareLedger = (() => {
       draft.categoryId=data.categories.find(c=>c.type===k).id;
       draw();
     });
-    form.append(selector,field('金額（円）',amount),field('日付',date),field('メモ',memo),
+    form.append(selector,field('金額（円）',amount),field('日付',date),field('メモ',memo),memoSuggestions(memo),
       el('h3','','カテゴリ'),categories(body,draft.type,false),
       el('button','lb-primary',draft.id?'変更を保存':kinds[draft.type]+'を記録'));
     form.onsubmit=e=>{

@@ -687,3 +687,7 @@ systemUI は初期オフ。設定と着せ替えのお気に入りに保存。�
 ### v142 ルーティン整理・バディと暗号化第4段階
 月の選択での回別除外、バディのピンチ、隔離した端末鍵の復旧試験を実施。実データ・本番ルール・課金は変更しない。
 v142・v135・buddy・offline・private-device・private-snapshot・vault-rules --private-trial が隔離環境で通過。次は第5段階。iPhone実機は未確認。
+
+### v143 家計簿・暗号化第5段階
+月間明細の日付移動・頻用メモの候補と、隔離環境での容量・通信断試験。実データと本番ルールは変更しない。
+ledger・offline・v143・private-budget・private-device・private-snapshot が通過。次は未送信時の継続編集と世代管理を含む第6段階の統合検証。
