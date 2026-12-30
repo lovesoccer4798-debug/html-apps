@@ -25,13 +25,14 @@
     if (/おやすみ/.test(q)) return window.TaskareVoice.line[5];
     return '端末内では挨拶と、TaskAREの使い方に短く答えられます。「友達と調整」「日記」「タイマー」など、気になる言葉を送ってみてね。';
   }
-  const defaults = { enabled: false, avatar: 'moco', name: 'もこ', nickname: '', tone: 'gentle', motion: true, x: 0, y: 0.65, image: '' };
+  const clampSize = n => Math.max(.8, Math.min(1.2, n));
+  const defaults = { size: 1, enabled: false, avatar: 'moco', name: 'もこ', nickname: '', tone: 'gentle', motion: true, x: 0, y: 0.65, image: '' };
   const text = (tag, value, cls) => { const e = document.createElement(tag); if (value) e.textContent = value; if (cls) e.className = cls; return e; };
   const btn = (label, action, cls = 'cta ghost') => { const b = text('button', label, cls); b.type = 'button'; b.addEventListener('click', action); return b; };
   function load() {
     try {
       const p = JSON.parse(localStorage.getItem(KEY) || '{}');
-      return { ...defaults, enabled: p.enabled === true, avatar: presets.some(a => a[0] === p.avatar) || p.avatar === 'custom' ? p.avatar : 'moco',
+      return { ...defaults, size: Number.isFinite(p.size) ? clampSize(p.size) : 1, enabled: p.enabled === true, avatar: presets.some(a => a[0] === p.avatar) || p.avatar === 'custom' ? p.avatar : 'moco',
         name: typeof p.name === 'string' ? p.name.slice(0, 24) : defaults.name, nickname: typeof p.nickname === 'string' ? p.nickname.slice(0, 24) : '',
         tone: ['gentle', 'cheerful', 'calm'].includes(p.tone) ? p.tone : 'gentle', motion: p.motion !== false,
         x: Number.isFinite(p.x) ? Math.max(0, Math.min(1, p.x)) : 0, y: Number.isFinite(p.y) ? Math.max(0, Math.min(1, p.y)) : 0.65,
@@ -85,12 +86,15 @@
     function bounds() {
       const v = window.visualViewport;
       return { left: (v?.offsetLeft || 0) + 8, top: (v?.offsetTop || 0) + 80,
-        width: Math.max(0, (v?.width || innerWidth) - 88), height: Math.max(0, (v?.height || innerHeight) - 280) };
+        width: Math.max(0, (v?.width || innerWidth) - 16 - 72 * prefs.size), height: Math.max(0, (v?.height || innerHeight) - 200 - 80 * prefs.size) };
     }
-    function position() { const b = bounds(); launcher.style.left = `${b.left + b.width * prefs.x}px`; launcher.style.top = `${b.top + b.height * prefs.y}px`; }
+    function position() {
+      launcher.style.width = 72 * prefs.size + 'px';
+      launcher.style.height = 80 * prefs.size + 'px';
+      const b = bounds(); launcher.style.left = `${b.left + b.width * prefs.x}px`; launcher.style.top = `${b.top + b.height * prefs.y}px`; }
     function refresh() {
       avatar.src = portrait.src = source(); heading.textContent = prefs.name.trim() || 'Buddy';
-      launcher.setAttribute('aria-label', `${prefs.name.trim() || 'Buddy'}を開く`); launcher.title = 'ドラッグで移動・タップで開く';
+      launcher.setAttribute('aria-label', `${prefs.name.trim() || 'Buddy'}を開く`); launcher.title = '2本指でサイズ変更・ドラッグで移動・タップで開く';
       launcher.dataset.motion = String(prefs.motion); launcher.hidden = !prefs.enabled;
       if (!prefs.enabled && dialog.open) dialog.close(); position();
     }
@@ -176,19 +180,46 @@
         if (requestId === serial) { controller = null; send.disabled = false; input.readOnly = false; send.textContent = '送信'; }
       }
     });
+    const points = new Map();
+    let pinch = null;
+    function distance() {
+      const [a,b] = points.values();
+      return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+    }
     launcher.addEventListener('pointerdown', e => {
-      if (e.button !== 0) return; moved = false; dragging = { id: e.pointerId, x: e.clientX, y: e.clientY, left: launcher.offsetLeft, top: launcher.offsetTop };
+      if (e.button !== 0 || points.size >= 2) return;
+      points.set(e.pointerId,e);
       launcher.setPointerCapture(e.pointerId);
+      if (points.size === 2) {
+        pinch = { size:prefs.size, distance:Math.max(1,distance()) };
+        moved = true; dragging = null;
+        return;
+      }
+      moved = false; dragging = { id: e.pointerId, x: e.clientX, y: e.clientY, left: launcher.offsetLeft, top: launcher.offsetTop };
     });
     launcher.addEventListener('pointermove', e => {
+      if (!points.has(e.pointerId)) return;
+      points.set(e.pointerId,e);
+      if (pinch) {
+        if (points.size === 2) {
+          prefs.size = clampSize(pinch.size * distance() / pinch.distance);
+          position();
+        }
+        return;
+      }
       if (!dragging || dragging.id !== e.pointerId) return;
       const dx = e.clientX - dragging.x, dy = e.clientY - dragging.y; if (Math.hypot(dx, dy) > 8) moved = true;
       if (!moved) return; const b = bounds();
       prefs.x = b.width ? Math.max(0, Math.min(1, (dragging.left + dx - b.left) / b.width)) : 0;
       prefs.y = b.height ? Math.max(0, Math.min(1, (dragging.top + dy - b.top) / b.height)) : 0; position();
     });
-    launcher.addEventListener('pointerup', () => { if (dragging && moved) store({ ...prefs }); dragging = null; });
-    launcher.addEventListener('pointercancel', () => { moved = true; dragging = null; });
+    function release(e) {
+      if (!points.delete(e.pointerId) || points.size) return;
+      if (e.type !== 'pointerup') moved = true;
+      if (moved) store({ ...prefs });
+      dragging = pinch = null;
+    }
+    for (const type of ['pointerup','pointercancel','lostpointercapture']) launcher.addEventListener(type,release);
     launcher.addEventListener('keydown', e => {
       if (e.key.startsWith('Arrow')) { e.preventDefault(); const n = { ...prefs }; if (e.key === 'ArrowLeft') n.x -= 0.05; if (e.key === 'ArrowRight') n.x += 0.05; if (e.key === 'ArrowUp') n.y -= 0.05; if (e.key === 'ArrowDown') n.y += 0.05;
         n.x = Math.max(0, Math.min(1, n.x)); n.y = Math.max(0, Math.min(1, n.y)); store(n);
