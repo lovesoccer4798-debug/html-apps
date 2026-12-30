@@ -31,11 +31,19 @@ const PrivateSnapshot = (() => {
     try { return {code,wrapped:await seal(await key(decode(code,32)),uid,'key',1,raw)}; }
     finally { raw.fill(0); }
   }
-  async function unlock(uid,wrapped,code) {
+  async function recoverKey(uid,wrapped,code) {
     const raw=await open(await key(decode(code,32)),uid,'key',1,wrapped);
     try {
       if(raw.length!==32) throw Error('key');
-      const dataKey=await key(raw);
+      return await key(raw);
+    } finally { raw.fill(0); }
+  }
+  async function unlock(uid,wrapped,code) {
+    return resume(uid,wrapped,await recoverKey(uid,wrapped,code));
+  }
+  function resume(uid,wrapped,dataKey) {
+      if(dataKey.extractable!==false || dataKey.algorithm.name!=='AES-GCM' ||
+        dataKey.algorithm.length!==256 || dataKey.type!=='secret') throw Error('device key');
       return {
         async backup(value,rev,split) {
           const box=await seal(dataKey,uid,'records',rev,utf8.encode(JSON.stringify(value)));
@@ -54,7 +62,6 @@ const PrivateSnapshot = (() => {
           return check(JSON.parse(text.decode(await open(dataKey,uid,'records',expectedRev,entry.box))));
         }
       };
-    } finally { raw.fill(0); }
   }
-  return {prepare,unlock};
+  return {prepare,unlock,recoverKey,resume};
 })();
