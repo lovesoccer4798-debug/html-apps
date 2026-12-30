@@ -22,7 +22,7 @@ const path = require('node:path');
       await page.evaluate(()=>{scrollTo(0,0);hideToast();});
       await page.screenshot({path:'/tmp/taskare-v123/'+id+'.png',animations:'disabled'});
     };
-    const fill=(name,value)=>page.fill('#ledger-body [name='+name+']',value);
+    const fill=(name,value)=>page.fill('#scr-ledger [name='+name+']',value);
     const add=async(date,amount,name,memo='',income=false)=>{
       await tab('input');
       if (income) await click('.lb-switch .lb-in');

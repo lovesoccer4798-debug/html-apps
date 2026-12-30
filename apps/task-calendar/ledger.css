@@ -126,3 +126,30 @@
 #ledger-body .lb-empty .lb-soft { background:transparent; }
 #ledger-body .lb-suggestions:not(:empty) { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0 12px; }
 #ledger-body .lb-suggestions button { max-width:100%; overflow-wrap:anywhere; white-space:normal; text-align:left; min-height:40px; }
+#scr-ledger .lb-pinned {
+  position:sticky; top:0; z-index:25; padding-bottom:8px;
+  background:color-mix(in srgb,var(--tc-bg) 91%,transparent);
+  backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+}
+#lb-period:not(:empty) { margin-top:9px; }
+#scr-ledger .date-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; }
+#lb-tools { display:flex; align-items:center; gap:6px; margin-left:auto; }
+#lb-tools button { border-radius:99px; min-height:36px; padding:6px 10px; }
+#lb-tools .lb-pin { display:flex; gap:6px; align-items:center; }
+.lb-pin::before { content:''; width:30px; height:18px; border-radius:20px; background:radial-gradient(circle at 9px 50%,white 6px,transparent 7px),var(--tc-ink3); }
+.lb-pin[aria-checked=true]::before { background:radial-gradient(circle at 21px 50%,white 6px,transparent 7px),var(--tc-accent); }
+#ledger-body .lb-date,#ledger-alert { scroll-margin-top:calc(var(--lb-offset,0px) + 10px); }
+.lb-swipe { position:relative; overflow:hidden; }
+.lb-swipe + .lb-swipe { border-top:1px solid var(--tc-line); }
+.lb-swipe .lb-entry { touch-action:pan-y pinch-zoom; min-height:52px; padding:10px 0; }
+.lb-swipe-delete,.lb-remove { background:#b52738; color:white; }
+.lb-swipe-delete { position:absolute; inset:0 auto 0 0; border-radius:12px; overflow:hidden; font-weight:700; }
+.lb-remove:disabled { opacity:.55; }
+.lb-check { flex:none; display:grid; place-items:center; width:21px; height:21px; border-radius:50%; border:1px solid var(--tc-ink3); }
+.lb-entry[aria-pressed=true] .lb-check::after { content:'✓'; font-weight:700; color:var(--tc-accent); }
+.lb-entry[aria-pressed=true] { background:var(--tc-accent-soft); }
+@media (max-height:520px) and (orientation:landscape) {
+  #scr-ledger .lb-pinned { display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; padding:4px 0; }
+  #scr-ledger .lb-pinned :is(.date-row,#ledger-tabs,#lb-period) { margin:0; }
+  #scr-ledger .lb-pinned .date-title { font-size:16px; }
+}

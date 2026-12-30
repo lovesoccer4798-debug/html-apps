@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="friend-poll.css?v=120">
 <link rel="stylesheet" href="focus-scenes.css?v=121">
 <link rel="stylesheet" href="landscape.css?v=122">
-<link rel="stylesheet" href="ledger.css?v=143">
+<link rel="stylesheet" href="ledger.css?v=144">
 <link rel="stylesheet" href="vault.css?v=129">
 <link rel="stylesheet" href="system-palettes.css?v=139">
 <link rel="stylesheet" href="system-timers.css?v=141">
@@ -454,11 +454,14 @@
       <div class="appbar-top">
         <span class="eyebrow mono">MONEY BOOK</span>
         <div class="appbar-actions">
+          <button type="button" class="eclipse-toggle" id="ledger-theme" aria-label="テーマ切替"></button>
           <button class="iconbtn" data-goto="settings" aria-label="設定"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></svg></button>
         </div>
       </div>
-      <div class="date-row"><h1 class="date-title">家計簿</h1></div>
+      <div class="date-row"><h1 class="date-title">家計簿</h1>
+        <div id="lb-tools"></div></div>
       <nav id="ledger-tabs" aria-label="家計簿"></nav>
+      <div id="lb-period"></div>
     </header>
     <div class="body" id="ledger-body"></div>
   </section>
@@ -1048,7 +1051,7 @@
 <script src="profile-paper.js?v=128"></script>
 <script src="profile-avatar.js?v=140"></script>
 <script src="focus-scenes.js?v=126"></script>
-<script src="ledger.js?v=143"></script>
+<script src="ledger.js?v=144"></script>
 <script src="vault.js?v=138"></script>
 <script src="starlight.js?v=132"></script>
 <script src="local-tools.js?v=133"></script>
@@ -1056,7 +1059,7 @@
 <script src="google-review.js?v=136"></script>
 <script src="system-palettes.js?v=138"></script>
 <script src="system-timers.js?v=141"></script>
-<script src="app.js?v=143"></script>
+<script src="app.js?v=144"></script>
 <script src="wardrobe.js?v=138"></script>
 <script src="friend-poll.js?v=120"></script>
 </body>
