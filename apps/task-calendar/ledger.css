@@ -119,3 +119,10 @@
   #bottomnav.is-dense { overflow-x: auto; scrollbar-width: none; }
   #bottomnav.is-dense button { min-width: 49px; }
 }
+#ledger-body .lb-date { scroll-margin-top:calc(14px + env(safe-area-inset-top)); }
+#ledger-body .lb-date.is-selected { outline:2px solid var(--tc-accent); outline-offset:-2px; }
+#ledger-body .lb-empty { padding-block:3px; background:transparent; box-shadow:none; border:0; }
+#ledger-body .lb-empty h2 { font-size:14px; color:var(--tc-ink2); }
+#ledger-body .lb-empty .lb-soft { background:transparent; }
+#ledger-body .lb-suggestions:not(:empty) { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0 12px; }
+#ledger-body .lb-suggestions button { max-width:100%; overflow-wrap:anywhere; white-space:normal; text-align:left; min-height:40px; }
