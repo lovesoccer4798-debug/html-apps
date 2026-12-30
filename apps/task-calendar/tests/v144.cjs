@@ -1,0 +1,127 @@
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const { pathToFileURL } = require('node:url');
+const path = require('node:path');
+(async () => {
+  const browser=await chromium.launch({executablePath:process.env.TASKARE_BROWSER});
+  try {
+    const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.route(/^https?:/,r=>r.abort());
+    await page.goto(pathToFileURL(path.resolve(__dirname,'../index.html')).href);
+    page.setDefaultTimeout(4000);
+    const click=s=>page.click(s);
+    const open=async()=>{
+      await page.locator('#tc-splash').waitFor({state:'hidden'});
+      await click('[data-nav=ledger]');
+    };
+    const tab=id=>click('[data-ledger='+id+']');
+    const book=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nest.task-calendar.v3'))?.ledger??null);
+    const fill=(name,value)=>page.fill('#scr-ledger [name='+name+']',value);
+    const add=async(date,amount,name,memo='',income=false)=>{
+      await tab('input');
+      if (income) await click('.lb-switch .lb-in');
+      await fill('date','2026-12-'+date);
+      await fill('amount',amount);
+      await fill('memo',memo);
+      await page.locator('.lb-categories button',{hasText:name}).first().click();
+      await click('.lb-primary');
+    };
+    await open();
+    await tab('input');
+    await fill('date','2026-11-30');
+    await fill('amount','330');
+    await page.tap('#ledger-theme');
+    assert.equal(await page.inputValue('#ledger-body [name=amount]'),'330');
+    await page.tap('#ledger-theme');
+    await click('.lb-primary');
+    await add('01','120','食費','ランチ');
+    await add('21','500','食費','ランチ');
+    await add('21','400','給与','東京駅',true);
+    await add('30','250','食費','東京駅');
+    await add('31','100','食費','らんど');
+    const prior=await book();
+    const pin=page.locator('.lb-pin');
+    const bar=page.locator('#scr-ledger .appbar');
+    const controls=page.locator('#lb-tools');
+    const action=label=>controls.getByText(label,{exact:true}).tap();
+    const select=()=>action('選択');
+    const jump=()=>page.tap('.lb-day[data-date="2026-12-21"]');
+    await page.tap('#ledger-theme');
+    assert.equal(await page.getAttribute('#theme-toggle','data-mode'),'dark');
+    await page.tap('#ledger-theme');
+    assert.equal(await page.getAttribute('#ledger-theme','data-mode'),'light');
+    await pin.tap();
+    await page.reload(); await open();
+    assert.equal(await pin.getAttribute('aria-checked'),'false');
+    await fill('month','2026-12');
+    await jump();
+    assert.ok((await bar.boundingBox()).y<0);
+    await page.evaluate(()=>scrollTo(0,0));
+    await pin.tap();await jump();
+    const row=page.locator('#lb-2026-12-21 .lb-entry').first();
+    assert.ok((await row.boundingBox()).y>=(await bar.boundingBox()).height);
+    assert.ok(Math.abs((await bar.boundingBox()).y)<2);
+    const cd=await page.context().newCDPSession(page);
+    async function swipe(){
+      const {x,y,height}=await row.boundingBox();
+      for(const [type,dx] of [['touchStart',35],['touchMove',67],['touchMove',120],['touchEnd',0]])
+        await cd.send('Input.dispatchTouchEvent',{type,touchPoints:dx?[{x:x+dx,y:y+height/2}]:[]});
+      await page.waitForSelector('.lb-swipe-delete:visible');
+    }
+    await swipe();
+    assert.ok(await row.evaluate(el=>el.querySelector('.lb-in').getBoundingClientRect().right<=el.parentElement.getBoundingClientRect().right));
+    assert.deepEqual(await book(),prior);
+    await page.screenshot({path:'/tmp/taskare-v144-swipe.png'});
+    page.once('dialog',d=>d.dismiss());
+    await page.tap('.lb-swipe-delete:visible');
+    assert.deepEqual(await book(),prior);
+    page.once('dialog',d=>d.accept());
+    await page.tap('.lb-swipe-delete:visible');
+    await page.waitForSelector('#toast-undo');
+    assert.equal((await book()).entries.length,prior.entries.length-1);
+    await page.tap('#toast-undo');
+    assert.deepEqual(await book(),prior);
+    await select();
+    await action('全選択');
+    await action('全解除');
+    await page.locator('#lb-2026-12-21 .lb-entry').first().tap();
+    await page.locator('#lb-2026-12-01 .lb-entry').tap();
+    page.once('dialog',d=>d.accept());
+    await action('2件削除');
+    await page.waitForSelector('#toast-undo');
+    assert.equal((await book()).entries.length,prior.entries.length-2);
+    await page.tap('#toast-undo');
+    assert.deepEqual(await book(),prior);
+    await select();await action('全選択');
+    assert.equal(await page.textContent('.lb-remove'),'5件削除');
+    for(const [width,height] of [[320,640],[844,390],[390,844]]) {
+      await page.setViewportSize({width,height});
+      assert.ok(await bar.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    }
+    page.once('dialog',d=>d.accept());
+    await action('5件削除');
+    await page.waitForSelector('#toast-undo');
+    assert.deepEqual((await book()).entries,prior.entries.filter(x=>x.date==='2026-11-30'));
+    await page.tap('#toast-undo');
+    assert.deepEqual(await book(),prior);
+    await select();await action('全選択');
+    await page.evaluate(()=>{TaskareVault.protect=async()=>{throw Error('quota');};});
+    page.once('dialog',d=>d.accept());
+    await page.tap('.lb-remove');
+    await page.locator('#ledger-alert').waitFor();
+    assert.deepEqual(await book(),prior);
+    await page.evaluate(()=>{TaskareVault.protect=async()=>{
+      const before=TaskareVault.book();
+      TaskareVault.writeLedger({...before,entries:before.entries.map(x=>({...x,memo:'changed'}))},JSON.stringify(before));
+    };});
+    page.once('dialog',d=>d.accept());
+    await page.tap('.lb-remove');
+    await page.waitForFunction(()=>document.querySelector('#ledger-alert').textContent.includes('更新'));
+    assert.equal((await book()).entries.length,prior.entries.length);
+    assert.equal((await book()).entries[0].memo,'changed');
+    assert.deepEqual(errors,[]);
+    console.log('PASS theme, sticky month, swipe, cancel, multi-delete, undo, checkpoint failure and concurrent edit');
+  } finally {await browser.close();}
+})();

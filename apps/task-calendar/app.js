@@ -42,7 +42,7 @@ const APP_ACCENTS = Object.fromEntries(Object.entries(ACCENTS).filter(([, a]) =>
 const ICON_ATTRS = 'class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 /* Lucide icons, inlined per docs/design-guide.md (no CDN) */
 // アプリのバージョン（sw.js の CACHE_NAME と揃える）。設定の最下部に表示して、更新が反映されたか一目で確認できるようにする。
-const APP_VERSION = 'v143';
+const APP_VERSION = 'v144';
 
 /* タイマー（フォーカス）画面のデザイン。操作・時間の数え方は共通で、残り時間の見せ方だけが変わる。
    配色テーマとは独立した設定（settings.timerStyle）。 */
@@ -645,10 +645,12 @@ function updateThemeToggle() {
   const t = db.settings.theme || 'auto';
   const mode = effectiveDark() ? 'dark' : 'light';
   document.documentElement.dataset.appearance = mode;
-  btn.dataset.mode = mode;
+  for (const button of [btn, $('#ledger-theme')]) {
+    button.dataset.mode = mode;
+    button.setAttribute('aria-pressed', String(mode === 'dark'));
+    button.setAttribute('aria-label', `テーマ切替（今: ${THEME_LABEL[t]}、押すと${mode === 'dark' ? 'ライト' : 'ダーク'}）`);
+  }
   syncToggleAnimals();
-  btn.setAttribute('aria-pressed', String(mode === 'dark'));
-  btn.setAttribute('aria-label', `テーマ切替（今: ${THEME_LABEL[t]}、押すと${mode === 'dark' ? 'ライト' : 'ダーク'}）`);
 }
 function applyAccent() {
   const a = ACCENTS[db.settings.accent] || ACCENTS.green;
@@ -774,6 +776,7 @@ function syncToggleAnimals() {
   const toggle = $('#theme-toggle');
   const selected = selectedSwitch(db.settings);
   toggle.dataset.animal = selected;
+  $('#ledger-theme').dataset.animal = selected;
   for (const preview of document.querySelectorAll('#toggle-animals .eclipse-toggle')) {
     preview.dataset.mode = toggle.dataset.mode;
     preview.parentElement.setAttribute('aria-pressed', String(preview.dataset.animal === selected));
@@ -1428,8 +1431,8 @@ $('#goal-line').addEventListener('click', () => {
   });
 });
 
-$('#theme-toggle').addEventListener('click', () => {
-  const btn = $('#theme-toggle');
+for (const child of $('#theme-toggle').children) $('#ledger-theme').append(child.cloneNode(true));
+for (const btn of [$('#theme-toggle'),$('#ledger-theme')]) btn.addEventListener('click', () => {
   if (btn.dataset.held) { delete btn.dataset.held; return; }
   const next = effectiveDark() ? 'light' : 'dark';
   btn.dataset.direction = next;

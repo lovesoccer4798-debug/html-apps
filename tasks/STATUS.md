@@ -5,6 +5,7 @@
 > 詳細は書かない — このファイルは薄い索引に保ち、詳細は各タスクファイルの作業ログに書く。
 
 - **最終更新**: 2026-12-30
+- **TaskARE v144**　家計簿のテーマ切替・ヘッダー固定・明細整理を実装。[暗号化第6段階](../docs/adr/20261229-task-calendar-recovery-trial.md)はChromeで復元・切り戻し、MacのWebKitで復号・結合を確認。iPhone実機・容量実測・暗号化版の世代循環は未確認。本番移行なし。
 - **TaskARE v143**　家計簿の月間明細・メモ候補と[暗号化第5段階](../docs/adr/20261229-task-calendar-recovery-trial.md)の停止・再送試験が通過。実測と実機検証は未実施。
 - **TaskARE v142**　月のルーティン整理・バディのピンチ・[第4段階の端末鍵試験](../docs/adr/20261229-task-calendar-recovery-trial.md)を確認。次は無料枠と世代・通信断。運用方針はアプリREADME参照。
 - **TaskARE 暗号化 第3段階**　[Firestore隔離試験](../docs/adr/20261229-task-calendar-recovery-trial.md)で競合・本人制限・旧控えを確認。次は復旧コードと端末鍵。実運用は未変更。

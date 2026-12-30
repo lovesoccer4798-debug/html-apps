@@ -691,3 +691,7 @@ v142・v135・buddy・offline・private-device・private-snapshot・vault-rules 
 ### v143 家計簿・暗号化第5段階
 月間明細の日付移動・頻用メモの候補と、隔離環境での容量・通信断試験。実データと本番ルールは変更しない。
 ledger・offline・v143・private-budget・private-device・private-snapshot が通過。次は未送信時の継続編集と世代管理を含む第6段階の統合検証。
+
+### v144 家計簿ヘッダー・明細整理と暗号化の総合試験
+家計簿でテーマ切替と年月までの固定、選択および右スワイプでの削除に対応。隔離環境で本人記録の復元と切り戻しを検証する。
+v144・ledger・v143・offline・v124・v128・private-envelope・private-snapshot・private-device・private-budget・private-restore・private-webkit・vault-rules（通常／試験用）通過。次は[第6段階の残項目](../../docs/adr/20261229-task-calendar-recovery-trial.md)のiPhone実機と容量・世代運用。実データの移行・公開なし。

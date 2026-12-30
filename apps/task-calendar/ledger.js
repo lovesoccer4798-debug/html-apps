@@ -123,7 +123,120 @@ const TaskareLedger = (() => {
     }
     return row;
   }
+  const pinKey='taskare.ledger.header';
+  let pinned=true, selected=null, opened=null, deleting=false, headerObserver;
+  try { pinned=localStorage.getItem(pinKey)!=='off'; } catch {}
+  function updateHeader(list) {
+    const bar=$('#scr-ledger .appbar'), tools=$('#lb-tools');
+    const measure=()=>$('#scr-ledger').style.setProperty('--lb-offset',pinned?bar.offsetHeight+'px':'0px');
+    if (!headerObserver) {
+      headerObserver=new ResizeObserver(measure);
+      headerObserver.observe(bar);
+    }
+    bar.classList.toggle('lb-pinned',pinned);
+    tools.replaceChildren();
+    if (selected) {
+      const all=selected.size===list.length;
+      const toggle=button(all?'全解除':'全選択','lb-soft',()=>{
+        selected=all?new Set():new Set(list.map(x=>x.id));
+        draw();
+      });
+      const remove=button(selected.size+'件削除','lb-soft lb-remove',()=>removeEntries(list.filter(x=>selected.has(x.id))));
+      remove.disabled=!selected.size;
+      tools.append(toggle,remove,button('取消','lb-soft',()=>{selected=null;draw();}));
+    } else {
+      const pin=button('固定','lb-soft lb-pin',()=>{
+        try { localStorage.setItem(pinKey,pinned?'off':'on'); }
+        catch { return error('固定設定を保存できませんでした。'); }
+        pinned=!pinned;
+        updateHeader(list);
+      });
+      pin.setAttribute('role','switch');
+      pin.setAttribute('aria-label','ヘッダーを固定');
+      pin.setAttribute('aria-checked',String(pinned));
+      tools.append(pin);
+      if(tab==='calendar' && list.length) tools.append(button('選択','lb-soft',()=>{selected=new Set();draw();}));
+    }
+    measure();
+  }
+
+  async function removeEntries(items) {
+    if (deleting || !items.length) return;
+    const ids=new Set(items.map(x=>x.id));
+    const lines=items.slice(0,6).map(x=>x.date+' '+category(x).name+' '+yen(x.amount));
+    if(items.length>6) lines.push('ほか'+(items.length-6)+'件');
+    if(!confirm(items.length+'件の明細を削除しますか？\n'+lines.join('\n')+'\n削除前にこの端末に控えを作ります。')) return;
+    const before=data, source=raw, screen=$('#scr-ledger');
+    deleting=true; screen.inert=true;
+    try {
+      await TaskareVault.protect('家計簿の削除前');
+      if(screen.hidden || before!==data || source!==raw || items.some(x=>!before.entries.includes(x))) {
+        flashToast('画面か記録が変わりました。選び直してください。'); return;
+      }
+      if(!save({entries:before.entries.filter(x=>!ids.has(x.id))})) return;
+      const saved=raw;
+      selected=null;
+      if(tab==='input') go('calendar'); else draw();
+      showUndoToast(items.length+'件の明細を削除しました',()=>{
+        if(!data || saved!==raw || draft || deleting || screen.hidden) {
+          setTimeout(()=>flashToast('画面か記録が変わりました。削除前の控えを確認してください。'),0);
+          return;
+        }
+        if(save({entries:before.entries})) { selected=null; draw(); }
+      });
+    } catch { error('控えを作成できません。削除を中止しました。'); }
+    finally { deleting=false; screen.inert=false; }
+  }
+
+  function swipeEntry(row,item) {
+    const remove=button('削除','lb-swipe-delete',()=>removeEntries([item]));
+    const wrap=group('lb-swipe',remove,row);
+    let start=null, dragged=false;
+    function reveal(distance) {
+      row.style.transform='translateX('+distance+'px)';
+      row.style.paddingRight=distance+'px';
+      remove.style.width=distance+'px';
+      remove.hidden=distance===0;
+    }
+    function close() { reveal(0); opened=null; }
+    close();
+    row.onpointerdown=e=>{
+      if(!e.isPrimary || e.button!==0) return;
+      if(opened && opened!==close) opened();
+      dragged=false;
+      start={x:e.clientX,y:e.clientY,id:e.pointerId,base:opened===close?76:0};
+    };
+    row.onpointermove=e=>{
+      if(!start || e.pointerId!==start.id) return;
+      const dx=e.clientX-start.x,dy=e.clientY-start.y;
+      if(!dragged) {
+        if(Math.abs(dy)>8 && Math.abs(dy)>Math.abs(dx)) {start=null;return;}
+        if(Math.abs(dx)<10) return;
+        row.setPointerCapture(e.pointerId);
+        dragged=true;
+      }
+      reveal(Math.min(76,Math.max(0,start.base+dx)));
+    };
+    row.onpointerup=row.onpointercancel=row.onlostpointercapture=e=>{
+      if(!start || e.pointerId!==start.id) return;
+      if(dragged) {
+        if(e.type==='pointerup' && start.base+e.clientX-start.x>38) {reveal(76);opened=close;}
+        else close();
+      }
+      start=null;
+    };
+    row.addEventListener('click',e=>{
+      if(dragged || opened===close) {
+        e.stopImmediatePropagation();
+        if(!dragged) close();
+        dragged=false;
+      }
+    },true);
+    return wrap;
+  }
+
   function go(next,entry) {
+    selected=null;
     tab=next;
     draft=next==='input' ? entry ? {...entry,type:category(entry).type} :
       {type:'out',date:day,categoryId:data.categories.find(c=>c.type==='out').id} : null;
@@ -134,8 +247,10 @@ const TaskareLedger = (() => {
     const [y,m]=month().split('-').map(Number);
     function select(s) {
       if (!validDay(s+'-01')) return;
+      selected=null;
       day=s===todayKey().slice(0,7)?todayKey():s+'-01';
       draw();
+      window.scrollTo(0,0);
     }
     const arrow=step=>{
       const b=button(step<0?'‹':'›','lb-arrow',()=>select(toKey(new Date(y,m-1+step,1)).slice(0,7)));
@@ -207,7 +322,8 @@ const TaskareLedger = (() => {
       const date=addDays(first,i);
       const key=toKey(date), details=perDay.get(key)||[];
       const title=`${date.getMonth()+1}月${date.getDate()}日（${'日月火水木金土'[date.getDay()]}）`;
-      const head=group('lb-row',el('h2','',title),button('＋ 入力','lb-soft',()=>{day=key;go('input');}));
+      const head=group('lb-row',el('h2','',title));
+      if(!selected) head.append(button('＋ 入力','lb-soft',()=>{day=key;go('input');}));
       const rows=panel(head);
       if (Object.keys(kinds).some(k=>sum(details.filter(x=>category(x).type===k))>=1000000)) {
         rows.append(el('p','lb-muted','カレンダーの「万」「億」は概算です。この日の合計は以下のとおりです。'),totals(details));
@@ -223,7 +339,18 @@ const TaskareLedger = (() => {
         const row=button(undefined,'lb-row lb-entry',()=>{day=key;go('input',x);});
         row.append(icon(c),group('lb-fill',el('strong','',c.name),el('div','lb-note',x.memo)),
           el('strong','lb-'+c.type,(c.type==='in'?'+':'−')+yen(x.amount)),el('span','lb-more','›'));
-        rows.append(row);
+        if(selected) {
+          const mark=el('span','lb-check');
+          mark.setAttribute('aria-hidden','true');
+          row.prepend(mark);
+          row.setAttribute('aria-pressed',String(selected.has(x.id)));
+          row.onclick=()=>{
+            if(selected.has(x.id)) selected.delete(x.id); else selected.add(x.id);
+            row.setAttribute('aria-pressed',String(selected.has(x.id)));
+            updateHeader(list);
+          };
+          rows.append(row);
+        } else rows.append(swipeEntry(row,x));
       }
       body.append(rows);
     }
@@ -429,7 +556,7 @@ const TaskareLedger = (() => {
     };
     if (draft.id) {
       form.append(button('キャンセル','lb-sub',()=>go('calendar')),button('この記録を削除','lb-sub lb-out',()=>{
-        if (confirm('この記録を削除しますか？') && save({entries:data.entries.filter(x=>x.id!==draft.id)})) go('calendar');
+        removeEntries(data.entries.filter(x=>x.id===draft.id));
       }));
     }
     body.append(form);
@@ -454,13 +581,15 @@ const TaskareLedger = (() => {
     alert.hidden=true;
     alert.setAttribute('role','alert');
     body.replaceChildren(alert);
+    opened=null;
+    const period=$('#lb-period');
+    period.replaceChildren();
+    if(tab!=='input' && tab!=='menu') period.append(monthBar());
+    const list=data.entries.filter(x=>x.date.slice(0,7)===month());
+    updateHeader(list);
     if (tab==='input') entryForm(body);
     else if (tab==='menu') menu(body);
-    else {
-      body.append(monthBar());
-      const list=data.entries.filter(x=>x.date.slice(0,7)===month());
-      ({calendar,report,budget})[tab](body,list);
-    }
+    else ({calendar,report,budget})[tab](body,list);
     body.append(el('p','lb-local','本人の記録として保存・共有カレンダーには表示されません'));
   }
   function render() {
@@ -480,6 +609,6 @@ const TaskareLedger = (() => {
     draw();
   }
   return {render,valid,editing:()=>!$('#scr-ledger').hidden && !!$('#ledger-body form'),
-    reset(){ data=null; draft=null; tab='calendar'; $('#ledger-body').replaceChildren(); }};
+    reset(){ selected=null; opened=null; $('#lb-tools').replaceChildren(); $('#lb-period').replaceChildren(); data=null; draft=null; tab='calendar'; $('#ledger-body').replaceChildren(); }};
 
 })();

@@ -18,7 +18,7 @@ const path = require('node:path');
     };
     const tab=id=>click('[data-ledger='+id+']');
     const book=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nest.task-calendar.v3'))?.ledger??null);
-    const fill=(name,value)=>page.fill('#ledger-body [name='+name+']',value);
+    const fill=(name,value)=>page.fill('#scr-ledger [name='+name+']',value);
     const add=async(date,amount,name,memo='',income=false)=>{
       await tab('input');
       if (income) await click('.lb-switch .lb-in');
